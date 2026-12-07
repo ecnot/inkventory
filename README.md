@@ -1,0 +1,33 @@
+# Inkventory
+
+A swatch book for fountain pen inks, and the pens they're filled with.
+
+**Live:** https://ecnot.github.io/inkventory/
+
+![Inkventory shelf](screenshots/shelf.webp)
+
+## Inks
+
+Each ink gets a generated watercolour swatch with its shading, colour shift, edge halo, sheen and shimmer. Move over the swatch to tilt the light and watch sheen and shimmer catch it.
+
+Start from a photo of a real swatch: the app matches its colours, then you fine-tune with the eyedroppers. Tag your inks however you like and filter the shelf by brand, colour or tag.
+
+![Ink editor](screenshots/editor.webp)
+
+## Pens
+
+Add your pens with a photo. The pen is cut out of a plain background and laid at the same angle across the swatch of the ink it's filled with, nib resting in the ink. Pens photographed with the cap on work too. Resting pens lie flat on their own card.
+
+Pick the ink by typing to search, and Inkventory keeps a history of what each pen has held. Use the ⋯ menu to resize the cards.
+
+![Pens](screenshots/pens.webp)
+
+![Pen editor](screenshots/pen-editor.webp)
+
+## Your data
+
+There are no accounts. Everything you add is saved in your own browser's local storage, so it stays on your device and only you see it. Clearing site data for this page, or switching browsers, starts you with an empty book.
+
+## Running it
+
+It's a single `index.html` with no build step. Open it in a browser or serve the folder with any static server.
