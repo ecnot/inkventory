@@ -285,7 +285,7 @@ html{overflow-x:clip}
   <form class="panel" id="panel" autocomplete="off">
     <div class="two">
       <label class="f bwrap">Brand<input type="text" id="f-brand" data-t="brand" placeholder="e.g. Pilot Iroshizuku" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="bsug" aria-expanded="false"><div class="bsug none" id="bsug" role="listbox"></div></label>
-      <label class="f">Ink name<input type="text" id="f-name" data-t="name"></label>
+      <label class="f">Ink name<input type="text" id="f-name" data-t="name" placeholder="Untitled ink"></label>
     </div>
     <div class="photo" id="drop">
       <div><b>Start from a photo</b><small>Upload, paste or link a picture of a real swatch. The app matches its colours, then you fine-tune below. Use the eyedroppers to pick colours from it.</small></div>
@@ -661,7 +661,7 @@ function accents(){if(!cur)return;
  for(const r of document.querySelectorAll('[data-r]')){r.style.setProperty('--c',cur[r.dataset.c]);r.style.setProperty('--c0',r.dataset.r==='shadeAmt'||r.dataset.r==='chromaAmt'?cur.base:'#fafaf6');$('#o-'+r.dataset.r).textContent=Math.round(cur[r.dataset.r]*100)+'%'}}
 function fill(){
  const ie=iedit&&!!cur;$('#ed').classList.toggle('none',!ie);$('#ishelf').classList.toggle('none',ie);$('#noink').classList.add('none');if(!ie)return;
- for(const el of document.querySelectorAll('[data-t]'))if(document.activeElement!==el)el.value=cur[el.dataset.t];
+ for(const el of document.querySelectorAll('[data-t]'))if(document.activeElement!==el)el.value=el.id==='f-name'&&cur.name==='Untitled ink'?'':cur[el.dataset.t];
  $('#ref').classList.toggle('none',!cur.photo);$('#panel').classList.toggle('nopic',!cur.photo);$('#panel').classList.toggle('eyed','EyeDropper' in window);if(cur.photo)$('#refimg').src=cur.photo;else $('#refimg').removeAttribute('src');
  for(const k of COLS){$('#c-'+k).value=cur[k];if(document.activeElement!==$('#h-'+k))$('#h-'+k).value=cur[k]}
  for(const k of NUMS)$('#r-'+k).value=Math.round(cur[k]*100);
@@ -686,7 +686,7 @@ $('#paper').addEventListener('pointermove',e=>{const b=$('#sw').getBoundingClien
 $('#reroll').onclick=()=>{if(!cur)return;cur.seed=Math.floor(Math.random()*99999);changed()};
 function select(ink,scroll){if(saveT)commit();if(ink!==cur)leaveInk();stopPick();cur=ink;iedit=true;fill();renderShelf();scrollTo(0,0);if(scroll&&innerWidth<860)$('#paper').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})}
 $('#new').onclick=()=>{const h=Math.random()*360,c=`hsl(${h} 55% 45%)`,cv=document.createElement('canvas').getContext('2d');cv.fillStyle=c;const base=cv.fillStyle;cv.fillStyle=`hsl(${(h+300)%360} 45% 28%)`;
- const ink={...clean({...DEF,tags:[],base,shade:cv.fillStyle,seed:Math.floor(Math.random()*99999)}),id:uid()};inks.unshift(ink);select(ink,true);freshInk={it:ink,s:snapOf(ink,clean),t:ink.updated};const n=$('#f-name');n.focus();n.select()};
+ const ink={...clean({...DEF,name:'',tags:[],base,shade:cv.fillStyle,seed:Math.floor(Math.random()*99999)}),id:uid()};inks.unshift(ink);select(ink,true);freshInk={it:ink,s:snapOf(ink,clean),t:ink.updated};const n=$('#f-name');n.focus();n.select()};
 $('#dup').onclick=()=>{if(!cur)return;if(saveT)commit();const ink={...clean(cur),name:(cur.name+' (copy)').slice(0,120),id:uid()};inks.unshift(ink);persist(ink);select(ink,true)};
 $('#del').onclick=()=>{if(!cur)return;clearTimeout(saveT);saveT=null;const i=inks.indexOf(cur);lastDel=cur;inks.splice(i,1);removeInk(cur.id);
  cur=inks[Math.min(i,inks.length-1)]||null;iedit=false;fill();renderShelf();scrollTo(0,0);toast('Deleted “'+lastDel.name+'”',()=>{if(!lastDel)return;const ink=lastDel;lastDel=null;inks.unshift(ink);persist(ink);select(ink)})};
@@ -949,7 +949,7 @@ function renderPenGrid(){
   box.querySelectorAll('.pitem').forEach((b,k)=>hydrate(b.querySelector('.pcard'),list[k],false))}}
 function renderBig(){const box=$('#pbig');if(!pcur){box.innerHTML='';return}box.innerHTML=cardHTML(pcur,true);hydrate(box.firstElementChild,pcur,true)}
 function pfill(){const ed=pedit&&!!pcur;$('#ped').classList.toggle('none',!ed);$('#plist').classList.toggle('none',ed||!pens.length);$('#nopen').classList.toggle('none',!!pens.length||ed);if(!ed)return;
- for(const el of document.querySelectorAll('[data-p]'))if(document.activeElement!==el)el.value=pcur[el.dataset.p];
+ for(const el of document.querySelectorAll('[data-p]'))if(document.activeElement!==el)el.value=el.id==='p-name'&&pcur.name==='New pen'?'':pcur[el.dataset.p];
  if(document.activeElement!==$('#p-ink'))$('#p-ink').value=inkOf(pcur)?inkLabel(inkOf(pcur)):'';$('#p-dot').style.background=inkOf(pcur)?inkOf(pcur).base:'transparent';
  $('#p-date').value=pcur.date;$('#p-date').disabled=!inkOf(pcur);$('#p-capped').checked=pcur.capped;$('#pphoto').classList.toggle('none',!pcur.photo);$('#pclean').disabled=!inkOf(pcur);
  const h=pcur.hist.slice().reverse();$('#phist').innerHTML=h.length?`<b>Previously</b><ul>${h.slice(0,5).map(x=>`<li><span>${esc(x.name)}</span><small>${[fmtD(x.from),fmtD(x.to)].filter(Boolean).join(' – ')}</small></li>`).join('')}</ul>`:''}
@@ -1046,7 +1046,7 @@ $('#iback').onclick=()=>{if(saveT)commit();leaveInk();stopPick();iedit=false;fil
  const ap=()=>{document.documentElement.style.setProperty('--szin',v.in+'px');document.documentElement.style.setProperty('--szre',v.re+'px');$('#sz-in').value=v.in;$('#sz-re').value=v.re};ap();
  for(const [k,id] of [['in','#sz-in'],['re','#sz-re']])$(id).addEventListener('input',e=>{v[k]=+e.target.value;ap();try{localStorage.setItem(SZ,JSON.stringify(v))}catch{}});
  $('#sz-in').addEventListener('change',renderPenGrid)}
-$('#newpen').onclick=()=>{const p={...pclean({name:'New pen'}),id:uid()};pens.unshift(p);pselect(p);freshPen={it:p,s:snapOf(p,pclean),t:p.updated};const n=$('#p-name');n.focus();n.select()};
+$('#newpen').onclick=()=>{const p={...pclean({name:''}),id:uid()};pens.unshift(p);pselect(p);freshPen={it:p,s:snapOf(p,pclean),t:p.updated};const n=$('#p-name');n.focus();n.select()};
 $('#pdel').onclick=()=>{if(!pcur)return;clearTimeout(psaveT);psaveT=null;const i=pens.indexOf(pcur);lastPen=pcur;pens.splice(i,1);removePen(lastPen.id);pcur=pens[Math.min(i,pens.length-1)]||null;pedit=false;renderPens();inPens();scrollTo(0,0);
  toast('Deleted “'+lastPen.name+'”',()=>{if(!lastPen)return;const p=lastPen;lastPen=null;pens.unshift(p);persistPen(p);pselect(p);inPens()})};
 for(const g of ['#pinked','#prest'])$(g).addEventListener('click',e=>{const b=e.target.closest('.pitem');if(!b)return;const p=pens.find(x=>x.id===b.dataset.id);if(p)pselect(p)});
