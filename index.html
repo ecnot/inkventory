@@ -89,6 +89,18 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 :root[data-theme=dark] .grp{color:var(--ink)}
 .photo{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 14px;padding:14px;border:1.5px dashed color-mix(in oklab,var(--acc) 45%,transparent);border-radius:14px;background:var(--soft)}
 .photo.over{border-color:var(--acc,#3a5fa8);background:var(--panel)}
+.pbusy{display:none;grid-column:1/-1;align-items:center;gap:14px;min-height:44px}
+#pdrop.busy .pbusy{display:flex}#pdrop.busy>div:first-child,#pdrop.busy .pbtns,#pdrop.busy .urlrow{display:none}
+#ped.busy #pphoto{opacity:.45;pointer-events:none}
+.pbt{display:grid;gap:7px;flex:1;font-weight:500;font-size:14px}
+.pbar2{display:block;height:6px;border-radius:3px;background:var(--line);overflow:hidden}.pbar2.none{display:none}
+.pbar2 span{display:block;height:100%;width:0;border-radius:3px;background:var(--acc,#3a5fa8);transition:width .3s}
+.drip{position:relative;width:34px;height:40px;flex:none}
+.drip i{position:absolute;left:50%;top:0;width:12px;height:16px;margin-left:-6px;background:var(--acc,#3a5fa8);border-radius:50% 50% 50% 50%/60% 60% 40% 40%;clip-path:path('M6 0C9 5 12 8.5 12 11a6 6 0 0 1-12 0C0 8.5 3 5 6 0Z');animation:drop 1.4s cubic-bezier(.5,0,.9,.5) infinite}
+.drip b{position:absolute;left:50%;bottom:2px;width:30px;height:8px;margin-left:-15px;border:2px solid var(--acc,#3a5fa8);border-radius:50%;opacity:0;animation:ripple 1.4s ease-out infinite}
+@keyframes drop{0%{transform:translateY(-4px) scale(.6);opacity:0}15%{opacity:1}70%{transform:translateY(20px) scale(1);opacity:1}78%,100%{transform:translateY(22px) scale(1.2,.3);opacity:0}}
+@keyframes ripple{0%,70%{transform:scale(.2);opacity:0}75%{opacity:.8}100%{transform:scale(1);opacity:0}}
+@media (prefers-reduced-motion:reduce){.drip i,.drip b{animation-duration:3s}}
 .photo b{font-weight:600}.photo small{display:block;color:var(--mute);font-size:13px}
 .btnl{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:12px;background:var(--btn);color:var(--btnt);font-weight:600;font-size:15px;cursor:pointer;white-space:nowrap}
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
@@ -371,6 +383,7 @@ html{overflow-x:clip}
       <div><b>Pen photo</b><small>Upload, paste, drop or link a photo. The pen is cut out with AI, right in your browser, and laid at the same angle as your other pens. The first time, the AI model downloads once (about 176 MB).</small></div>
       <div class="pbtns"><label class="btnl" for="pfile">Upload photo</label><button type="button" class="linkb" data-url="p">From a link</button></div><input type="file" id="pfile" accept="image/*" class="vh">
       <div class="urlrow none" data-row="p"><input type="url" placeholder="Paste an image link, https://…" aria-label="Image link"><button type="button">Load</button></div>
+      <div class="pbusy" id="pbusy" role="status" aria-live="polite"><span class="drip" aria-hidden="true"><i></i><b></b></span><span class="pbt"><span id="pbmsg">Cutting out your pen…</span><span class="pbar2 none" id="pbbar"><span id="pbfill"></span></span></span></div>
     </div>
     <div class="acts pph" id="pphoto"><button type="button" id="pflip">Flip pen</button><button type="button" id="pcrop">Crop photo</button><button type="button" id="pai" title="Pen photos are cut out with an AI model that runs in your browser. This uses the older, faster method instead, which works on plain backgrounds.">Quick cut-out</button><label class="chk"><input type="checkbox" id="p-capped">Cap on, no nib in the photo</label></div>
     <div class="f combo"><label for="p-ink">Filled with</label>
@@ -974,7 +987,7 @@ function renderPenGrid(){
   box.innerHTML=list.length?list.map(p=>`<button type="button" class="pitem" data-id="${esc(p.id)}" aria-current="${pcur&&p.id===pcur.id}">${cardHTML(p,false)}</button>`).join(''):box.id==='pinked'?'<p class="note">No pens are inked right now. Pick a pen and choose an ink for it.</p>':'';
   box.querySelectorAll('.pitem').forEach((b,k)=>hydrate(b.querySelector('.pcard'),list[k],false))}}
 function renderBig(){const box=$('#pbig');if(!pcur){box.innerHTML='';return}box.innerHTML=cardHTML(pcur,true);hydrate(box.firstElementChild,pcur,true)}
-function pfill(){const ed=pedit&&!!pcur;$('#ped').classList.toggle('none',!ed);$('#plist').classList.toggle('none',ed||!pens.length);$('#nopen').classList.toggle('none',!!pens.length||ed);if(!ed)return;
+function pfill(){pBusyShow();const ed=pedit&&!!pcur;$('#ped').classList.toggle('none',!ed);$('#plist').classList.toggle('none',ed||!pens.length);$('#nopen').classList.toggle('none',!!pens.length||ed);if(!ed)return;
  for(const el of document.querySelectorAll('[data-p]'))if(document.activeElement!==el)el.value=el.id==='p-name'&&pcur.name==='New pen'?'':pcur[el.dataset.p];
  if(document.activeElement!==$('#p-ink'))$('#p-ink').value=inkOf(pcur)?inkLabel(inkOf(pcur)):'';$('#p-dot').style.background=inkOf(pcur)?inkOf(pcur).base:'transparent';
  $('#p-date').value=pcur.date;$('#p-date').disabled=!inkOf(pcur);$('#p-capped').checked=pcur.capped;$('#pphoto').classList.toggle('none',!pcur.photo);$('#pclean').disabled=!inkOf(pcur);
@@ -1048,8 +1061,8 @@ async function processPen(file){
 function encode(cv){let u=cv.toDataURL('image/webp',.88);if(!u.startsWith('data:image/webp'))u=cv.toDataURL('image/png');
  if(u.length>400000){const t=document.createElement('canvas');t.width=Math.round(cv.width*.72);t.height=Math.round(cv.height*.72);t.getContext('2d').drawImage(cv,0,0,t.width,t.height);return encode(t)}return u}
 async function flipPhoto(src){const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d');x.translate(c.width,c.height);x.rotate(Math.PI);x.drawImage(img,0,0);return encode(c)}
-function loadPenPhoto(file,how){if(!file||!pcur||!/^image\//.test(file.type))return;const p=pcur;if(!how){lastPenFile.set(p.id,file);if(cropNext){cropNext=false;openCrop(file,'pen');return}if(quickNext){quickNext=false;quickUsed.add(p.id)}else{quickUsed.delete(p.id);runAI(p,file);return}}setSt('Cutting out your pen…');
- processPen(file).then(r=>{p.photo=r.photo;p.capped=r.capped;persistPen(p);setSt();if(p===pcur){pfill();renderBig()}renderPenGrid();toast(r.capped?'Pen cut out. Looks like the cap is on: it will lie across the swatch.':'Pen cut out. The nib will rest in the ink.')})
+function loadPenPhoto(file,how){if(!file||!pcur||!/^image\//.test(file.type))return;const p=pcur;if(!how){lastPenFile.set(p.id,file);if(cropNext){cropNext=false;openCrop(file,'pen');return}if(quickNext){quickNext=false;quickUsed.add(p.id)}else{quickUsed.delete(p.id);runAI(p,file);return}}pBusy(p,'Cutting out your pen…');pBusyQ.add(p.id);
+ processPen(file).finally(()=>{pBusyQ.delete(p.id);pBusy(p,null)}).then(r=>{p.photo=r.photo;p.capped=r.capped;persistPen(p);setSt();if(p===pcur){pfill();renderBig()}renderPenGrid();toast(r.capped?'Pen cut out. Looks like the cap is on: it will lie across the swatch.':'Pen cut out. The nib will rest in the ink.')})
   .catch(()=>{setSt();toast('Couldn’t find a pen in that photo. Try one on a plain, light background.')})}
 
 $('#ppanel').addEventListener('submit',e=>e.preventDefault());
@@ -1144,7 +1157,7 @@ const AI_WORKER=AI_CODE+'const say=m=>postMessage(m);onmessage=e=>job(e.data);';
 let aiW=null,aiSeq=0;const aiJobs=new Map();
 let aiInline=null;
 async function aiInlineRun(msg){if(!aiInline){const say=m=>aiHandle({data:m});aiInline=new Function('say',AI_CODE.replace(/^/,'')+';return job;')(say)}return aiInline(msg)}
-function aiHandle(e){const d=e.data;if(d.prog!=null){toast(`Downloading the cut-out model, one time only… ${Math.round(d.prog*100)}%`);return}if(d.busy){toast('Cutting out your pen with AI…');return}
+function aiHandle(e){const d=e.data;if(d.prog!=null){if(aiPen)pBusy(aiPen,'Downloading the cut-out model, one time only… '+Math.round(d.prog*100)+'%',d.prog);return}if(d.busy){if(aiPen)pBusy(aiPen,'Cutting out your pen with AI…');return}
   const j=aiJobs.get(d.id);if(!j)return;
   if(d.gpuFail&&!j.msg.cpu){aiCPU=true;try{localStorage.setItem('inkventory.aicpu','1')}catch{}if(aiW){aiW.terminate();aiW=null}aiInline=null;j.msg.cpu=true;aiSend(j.msg);return}
   aiJobs.delete(d.id);d.error?j.rej(new Error(d.error)):j.res(d)}
@@ -1160,10 +1173,14 @@ async function aiCut(file){const bmp=await createImageBitmap(file),k=Math.min(1,
  const d=await new Promise((res,rej)=>{const id=++aiSeq,msg={id,blob,W,H,cpu:aiCPU};aiJobs.set(id,{res,rej,msg});aiSend(msg)});
  const im=x.getImageData(0,0,W,H),D=im.data,M=d.mask;for(let i=0;i<W*H;i++)D[i*4+3]=M[i];x.putImageData(im,0,0);
  const out=await new Promise(res=>c.toBlob(res,'image/png'));return new File([out],'cutout.png',{type:'image/png'})}
-async function runAI(p,file){const b=$('#pai');b.disabled=true;b.textContent='Cutting out…';setSt('Cutting out your pen…');
+var aiPen=null,pBusyM=new Map(),pBusyQ=new Set();
+function pBusy(p,msg,prog){if(msg)pBusyM.set(p.id,{msg,prog});else pBusyM.delete(p.id);pBusyShow()}
+function pBusyShow(){const st=pcur&&pBusyM&&pBusyM.get(pcur.id);$('#pdrop').classList.toggle('busy',!!st);$('#ped').classList.toggle('busy',!!st);if(!st)return;
+ $('#pbmsg').textContent=st.msg;$('#pbbar').classList.toggle('none',st.prog==null);if(st.prog!=null)$('#pbfill').style.width=Math.round(st.prog*100)+'%'}
+async function runAI(p,file){const b=$('#pai');b.disabled=true;b.textContent='Cutting out…';aiPen=p;pBusy(p,'Cutting out your pen…');
  try{const f=await aiCut(file);if(p===pcur)loadPenPhoto(f,'ai');else{const r=await processPen(f);p.photo=r.photo;p.capped=r.capped;persistPen(p);renderPenGrid()}}
  catch(e){console.error(e);if(p===pcur){quickUsed.add(p.id);loadPenPhoto(file,'quick');setTimeout(()=>toast('The AI cut-out couldn’t run here, so the quick cut-out was used. It works best on a plain background.'),2600)}}
- finally{b.disabled=false;b.textContent='Quick cut-out'}}
+ finally{b.disabled=false;b.textContent='Quick cut-out';if(!pBusyQ.has(p.id))pBusy(p,null)}}
 $('#pcrop').onclick=()=>{if(!pcur)return;const f=lastPenFile.get(pcur.id);if(f)openCrop(f,'pen');else{cropNext=true;toast('Choose the original photo to crop it.');$('#pfile').click()}};
 $('#pai').onclick=()=>{if(!pcur)return;const f=lastPenFile.get(pcur.id);if(f){quickUsed.add(pcur.id);loadPenPhoto(f,'quick')}else{quickNext=true;toast('Choose the original photo for a quick cut-out.');$('#pfile').click()}};
 
