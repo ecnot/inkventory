@@ -218,6 +218,12 @@ input[type=date]:disabled{opacity:.5}
 .more{position:relative}
 .dots{width:44px;padding:0;font-size:22px;line-height:1;letter-spacing:.05em}
 .menu{position:absolute;right:0;top:calc(100% + 8px);z-index:20;width:260px;padding:14px 16px;display:grid;gap:14px;border-radius:18px;background:light-dark(rgba(255,255,255,.92),rgba(36,36,42,.95));-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid var(--edge);box-shadow:0 18px 40px -16px rgba(0,0,0,.35)}
+.bwrap{position:relative}
+.bsug{position:absolute;left:0;right:0;top:100%;margin-top:6px;z-index:25;padding:6px;display:grid;gap:2px;border-radius:16px;background:light-dark(rgba(255,255,255,.97),rgba(36,36,42,.97));-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid var(--edge);box-shadow:0 18px 40px -16px rgba(0,0,0,.35)}
+.bsug.none{display:none}
+.bsug div{padding:8px 12px;border-radius:11px;font:500 14px/1.2 Poppins,sans-serif;cursor:pointer}
+.bsug div b{font-weight:700}
+.bsug div:hover,.bsug div[aria-selected=true]{background:light-dark(rgba(0,0,0,.06),rgba(255,255,255,.1))}
 .menu label{display:grid;gap:4px;font-size:14px;font-weight:500}
 .menu input{--c0:light-dark(#d3cec6,#4a4844);--c:var(--c0)}
 .menu input::-webkit-slider-runnable-track{height:10px;border-radius:5px;border:0}.menu input::-moz-range-track{height:10px;border-radius:5px;border:0}.menu input::-webkit-slider-thumb{margin-top:-7px}
@@ -278,7 +284,7 @@ html{overflow-x:clip}
   </div>
   <form class="panel" id="panel" autocomplete="off">
     <div class="two">
-      <label class="f">Brand<input type="text" id="f-brand" data-t="brand" placeholder="e.g. Pilot Iroshizuku"></label>
+      <label class="f bwrap">Brand<input type="text" id="f-brand" data-t="brand" placeholder="e.g. Pilot Iroshizuku" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="bsug" aria-expanded="false"><div class="bsug none" id="bsug" role="listbox"></div></label>
       <label class="f">Ink name<input type="text" id="f-name" data-t="name"></label>
     </div>
     <div class="photo" id="drop">
@@ -1119,6 +1125,24 @@ async function runAI(p,file){const b=$('#pai');b.disabled=true;b.textContent='Cu
 $('#pcrop').onclick=()=>{if(!pcur)return;const f=lastPenFile.get(pcur.id);if(f)openCrop(f,'pen');else{cropNext=true;toast('Choose the original photo to crop it.');$('#pfile').click()}};
 $('#pai').onclick=()=>{if(!pcur)return;const f=lastPenFile.get(pcur.id);if(f){quickUsed.add(pcur.id);loadPenPhoto(f,'quick')}else{quickNext=true;toast('Choose the original photo for a quick cut-out.');$('#pfile').click()}};
 
+/* brand suggestions: the brands already on the shelf, most used first */
+{const bi=$('#f-brand'),bl=$('#bsug');let opts=[],sel=-1;
+ const close=()=>{bl.classList.add('none');bi.setAttribute('aria-expanded','false');sel=-1};
+ const mark=()=>[...bl.children].forEach((d,k)=>d.setAttribute('aria-selected',k===sel));
+ const show=()=>{const q=bi.value.trim().toLowerCase();if(!q){close();return}
+  const n=new Map();for(const i of inks){const b=(i.brand||'').trim();if(!b||i===cur)continue;const k=b.toLowerCase();const e=n.get(k)||{b,c:0};e.c++;n.set(k,e)}
+  opts=[...n.values()].filter(e=>e.b.toLowerCase().includes(q)&&e.b.toLowerCase()!==q).sort((a,c)=>(c.b.toLowerCase().startsWith(q)-a.b.toLowerCase().startsWith(q))||c.c-a.c||a.b.localeCompare(c.b)).slice(0,6).map(e=>e.b);
+  if(!opts.length){close();return}sel=-1;
+  bl.innerHTML=opts.map((b,k)=>{const j=b.toLowerCase().indexOf(q);return`<div role="option" data-k="${k}">${esc(b.slice(0,j))}<b>${esc(b.slice(j,j+q.length))}</b>${esc(b.slice(j+q.length))}</div>`}).join('');
+  bl.classList.remove('none');bi.setAttribute('aria-expanded','true')};
+ const pick=k=>{bi.value=opts[k];bi.dispatchEvent(new Event('input',{bubbles:true}));close()};
+ bi.addEventListener('input',e=>{if(e.isTrusted)show()});
+ bi.addEventListener('keydown',e=>{if(bl.classList.contains('none'))return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sel=(sel+(e.key==='ArrowDown'?1:-1)+opts.length+1)%(opts.length+1)-(0);if(sel===opts.length)sel=-1;mark()}
+  else if((e.key==='Enter'||e.key==='Tab')&&sel>=0){e.preventDefault();pick(sel)}
+  else if(e.key==='Escape'){e.preventDefault();close()}});
+ bi.addEventListener('blur',close);
+ bl.addEventListener('pointerdown',e=>{e.preventDefault();const d=e.target.closest('[data-k]');if(d)pick(+d.dataset.k)})}
 /* photo from a link: works when the image's site lets other pages load it (most image hosts and shops do) */
 async function fileFromUrl(u){const res=await fetch(u,{mode:'cors',credentials:'omit'});if(!res.ok)throw 0;const b=await res.blob();if(!/^image\//.test(b.type))throw 1;return new File([b],'linked',{type:b.type})}
 const isImgUrl=t=>/^https?:\/\/\S+$/i.test(t);
