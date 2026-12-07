@@ -551,7 +551,7 @@ function paintTpl(ctx,F,ink,L){
  const Ab=A(hex2(ink.base)),As=A(hex2(ink.shade)),Ac=A(hex2(ink.chroma)),sheen=hex2(ink.sheen),shc=hex2(ink.shimmer);
  const sa=ink.shadeAmt,pa=ink.pool,se=ink.sheenAmt,ca=ink.chromaAmt,sha=ink.shimmerAmt,rq=qh/ql;
  /* heavy ink: at 0% just more of the main colour, at 100% exactly the shading colour */
- const AsE=Ab.map((v,k)=>v*rq+(As[k]-v*rq)*sa),AcE=Ac.map(v=>v*(1+(rq-1)*.45));
+ const amB=Math.max(.04,(Ab[0]+Ab[1]+Ab[2])/3),AsE=Ab.map((v,k)=>v*rq+(As[k]-v*rq)*sa),AcE=Ac.map(v=>v*(1+(rq-1)*.45));
  const rad=Math.max(1,Math.round((1+ink.poolW*7)*F.s)),bD=blurD(F,rad),bS=blurD(F,Math.max(1,Math.round(1.5*F.s))),bP=blurD(F,Math.max(3,Math.round(9*F.s))),ew=(1.5+ink.poolW*6)*F.s;
  const haze=mix(shc,[255,255,255],.45),lo=mix(sheen,[0,0,0],.3),hi=mix(sheen,[255,255,255],.35),lx=L[0],ly=L[1];
  for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){
@@ -565,13 +565,15 @@ function paintTpl(ctx,F,ink,L){
   let u=v<=ql?0:(v-ql)/(qh-ql);if(u>1)u=Math.min(3.2,1+(u-1)*(1+pa*1.8));const f=v<=ql?Math.max(0,v/ql):1;
   /* how much the ink pools here: heavy ink and the rims/tide lines */
   /* vivid only where the ink pooled; the darkest rims go deep and a little greyer, like dried pigment */
-  const pv=P[i],w=ca>0?clamp(ca*pv):0,vk=1+VIV*pv-.2*sstep(1.3,2.4,u);
+  const pv=P[i],w=ca>0?clamp(ca*pv):0;let vk=1+VIV*pv*ca-.2*sstep(1.3,2.4,u);
   let sk=0,spec=0;
   if(se>0){spec=.5+.5*Math.cos(ph[i]*14+lx*(x/W)*5+ly*(y/H)*5);sk=clamp(se*sstep(.35,1.3,u)*(.45+.55*spec))}
   for(let k=0;k<3;k++){
    let al=f*(Ab[k]+(AsE[k]-Ab[k])*u);if(w>0)al+=(Ac[k]*clamp(v/qh,.3,1.6)-al)*w;AL[k]=al}
   /* pooled ink is more vivid: push it away from grey, in absorbance, so it stays the same hue */
   const am=(AL[0]+AL[1]+AL[2])/3;
+  /* real ink dulls as it piles up rather than turning neon: the further past the main colour, the less extra chroma */
+  vk/=1+.15*Math.min(2,Math.max(0,am/amB-1));
   for(let k=0;k<3;k++){
    let c=PAPER[k]*Math.exp(-Math.max(0,am+(AL[k]-am)*vk));
    if(sk>0){const sc=lo[k]+(hi[k]-lo[k])*spec;c+=(sc-c)*sk}
