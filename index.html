@@ -278,7 +278,8 @@ html{overflow-x:clip}
     <h3 class="grp">Edges</h3>
     <div class="prop"><div><b>Edge halo</b><small>Rim and tide lines where ink pools, in the shading colour</small></div><span></span><span></span><span></span>
       <div class="rg l"><span>Strength</span><input type="range" id="r-pool" data-r="pool" data-c="shade" min="0" max="100" aria-label="Edge halo strength"><output id="o-pool"></output></div>
-      <div class="rg l"><span>Thickness</span><input type="range" id="r-poolW" data-r="poolW" data-c="shade" min="0" max="100" aria-label="Edge halo thickness"><output id="o-poolW"></output></div></div>
+      <div class="rg l"><span>Thickness</span><input type="range" id="r-poolW" data-r="poolW" data-c="shade" min="0" max="100" aria-label="Edge halo thickness"><output id="o-poolW"></output></div>
+      <div class="rg l"><span>Rim darkness</span><input type="range" id="r-rim" data-r="rim" data-c="shade" min="0" max="100" aria-label="How dark the rims and heaviest ink get"><output id="o-rim"></output></div></div>
     <h3 class="grp">Effects</h3>
     <div class="prop"><div><b>Sheen</b><small>Metallic film on heavy, pooled ink</small></div>
       <button type="button" class="pick" data-pick="sheen" aria-label="Pick the sheen colour from your photo" title="Pick a colour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.6 3.2a2.4 2.4 0 0 1 3.4 3.4l-2.3 2.3.9.9-1.5 1.5-.9-.9-7.6 7.6-3.4.9-1.4 1.4-1.4-1.4 1.4-1.4.9-3.4 7.6-7.6-.9-.9 1.5-1.5.9.9zM7.3 15.2l-.4 1.5 1.5-.4 7.3-7.3-1.1-1.1z"/></svg></button><input type="text" class="hex" id="h-sheen" data-hex="sheen" aria-label="Sheen colour hex"><input type="color" id="c-sheen" data-k="sheen" aria-label="Sheen colour">
@@ -361,8 +362,8 @@ const rng=s=>{s=(Math.abs(s)%2147483646)+1;return()=>(s=s*16807%2147483647)/2147
 const isHex=v=>/^#[0-9a-f]{6}$/i.test(v);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const PAPER=[250,250,246];
-const DEF={brand:'',name:'Untitled ink',base:'#3a5fa8',shade:'#22336b',shadeAmt:.4,pool:.4,sheen:'#b0303a',sheenAmt:0,shimmer:'#e9d08a',shimmerAmt:0,chroma:'#4fae9c',chromaAmt:0,poolW:.4,photo:'',notes:'',shape:'scallop',seed:1,updated:0};
-const NUMS=['shadeAmt','pool','poolW','chromaAmt','sheenAmt','shimmerAmt'],COLS=['base','shade','chroma','sheen','shimmer'];
+const DEF={brand:'',name:'Untitled ink',base:'#3a5fa8',shade:'#22336b',shadeAmt:.4,pool:.4,sheen:'#b0303a',sheenAmt:0,shimmer:'#e9d08a',shimmerAmt:0,chroma:'#4fae9c',chromaAmt:0,poolW:.4,rim:.5,photo:'',notes:'',shape:'scallop',seed:1,updated:0};
+const NUMS=['shadeAmt','pool','poolW','rim','chromaAmt','sheenAmt','shimmerAmt'],COLS=['base','shade','chroma','sheen','shimmer'];
 function autoTags(i){return[i.shadeAmt>.15&&'Shading',i.pool>.35&&'Halo',i.chromaAmt>.1&&'Colour shift',i.sheenAmt>.1&&'Sheen',i.shimmerAmt>.1&&'Shimmer',i.brand==='Sample'&&'Sample'].filter(Boolean)}
 const clean=d=>{const o={...DEF};for(const k of ['brand','name','notes'])o[k]=typeof d[k]==='string'?d[k].slice(0,k==='notes'?2000:120):DEF[k];for(const k of COLS)o[k]=isHex(d[k])?d[k].toLowerCase():DEF[k];for(const k of NUMS)o[k]=d[k]==null?DEF[k]:clamp(+d[k]||0);o.shape='scallop';o.tags=Array.isArray(d.tags)?[...new Set(d.tags.filter(t=>typeof t==='string').map(t=>t.trim().slice(0,24)).filter(Boolean))].slice(0,12):autoTags(o);o.photo=typeof d.photo==='string'&&d.photo.startsWith('data:image/jpeg;base64,')&&d.photo.length<240000?d.photo:'';o.seed=Number.isFinite(+d.seed)?Math.abs(Math.floor(+d.seed))%100000:1;o.updated=+d.updated||0;return o};
 const SEED=()=>[
@@ -549,7 +550,7 @@ function paintTpl(ctx,F,ink,L){
  const {W,H,m,d,ds,P,ql,qh,gr,ph,G,dist}=F,img=ctx.createImageData(W,H),D=img.data;
  const A=c=>c.map((v,k)=>-Math.log(Math.max(v,6)/PAPER[k]));
  const Ab=A(hex2(ink.base)),As=A(hex2(ink.shade)),Ac=A(hex2(ink.chroma)),sheen=hex2(ink.sheen),shc=hex2(ink.shimmer);
- const sa=ink.shadeAmt,pa=ink.pool,se=ink.sheenAmt,ca=ink.chromaAmt,sha=ink.shimmerAmt,rq=qh/ql;
+ const sa=ink.shadeAmt,pa=ink.pool,se=ink.sheenAmt,ca=ink.chromaAmt,sha=ink.shimmerAmt,rq=qh/ql,rf=2*(ink.rim??.5);
  /* heavy ink: at 0% just more of the main colour, at 100% exactly the shading colour */
  const amB=Math.max(.04,(Ab[0]+Ab[1]+Ab[2])/3),AsE=Ab.map((v,k)=>v*rq+(As[k]-v*rq)*sa),AcE=Ac.map(v=>v*(1+(rq-1)*.45));
  const rad=Math.max(1,Math.round((1+ink.poolW*7)*F.s)),bD=blurD(F,rad),bS=blurD(F,Math.max(1,Math.round(1.5*F.s))),bP=blurD(F,Math.max(3,Math.round(9*F.s))),ew=(1.5+ink.poolW*6)*F.s;
@@ -560,9 +561,9 @@ function paintTpl(ctx,F,ink,L){
   /* edge halo: lift the rims and tide lines already in the photo, plus a little pooling at the outer edge */
   const rid=Math.max(0,ds[i]-bD[i]);
   const eg=dist[i]<40*F.s?Math.exp(-Math.max(0,dist[i]-.5)/ew):0;
-  let v=d[i]+rid*pa*RIM+pa*.1*(qh-ql)*eg;
+  let v=d[i]+rid*pa*RIM+pa*.1*(qh-ql)*eg*rf;
   {const sm=bD[i]+rid*pa*RIM;v+= (ql+(sm-ql)*CON)-sm}
-  let u=v<=ql?0:(v-ql)/(qh-ql);if(u>1)u=Math.min(3.2,1+(u-1)*(1+pa*1.8));const f=v<=ql?Math.max(0,v/ql):1;
+  let u=v<=ql?0:(v-ql)/(qh-ql);if(u>1)u=Math.min(3.2,1+(u-1)*(1+pa*1.8)*rf);const f=v<=ql?Math.max(0,v/ql):1;
   /* how much the ink pools here: heavy ink and the rims/tide lines */
   /* vivid only where the ink pooled; the darkest rims go deep and a little greyer, like dried pigment */
   const pv=P[i],w=ca>0?clamp(ca*pv):0;let vk=1+VIV*pv*ca-.2*sstep(1.3,2.4,u);
@@ -756,7 +757,7 @@ $('#refimg').addEventListener('click',e=>{if(!picking||!cur)return;const im=e.cu
 
 /* ---------- shelf ---------- */
 const TC=new Map();
-function thumb(ink){const key=JSON.stringify([ink.shape,ink.base,ink.shade,ink.sheen,ink.shimmer,ink.chroma,ink.shadeAmt,ink.pool,ink.sheenAmt,ink.shimmerAmt,ink.chromaAmt,ink.poolW,ink.seed]);
+function thumb(ink){const key=JSON.stringify([ink.shape,ink.base,ink.shade,ink.sheen,ink.shimmer,ink.chroma,ink.shadeAmt,ink.pool,ink.sheenAmt,ink.shimmerAmt,ink.chromaAmt,ink.poolW,ink.rim,ink.seed]);
  if(TC.has(key))return TC.get(key);if(TC.size>80)TC.delete(TC.keys().next().value);
  const c=document.createElement('canvas');c.width=720;c.height=280;if(ink.shape==='scallop'){const T=tplFields(ink.seed,720,280);if(!T)return c;paintTpl(c.getContext('2d'),T,ink,[.3,-.4])}else paint(c.getContext('2d'),fields(ink.seed,720,280,'swatch',ink.shape,true),ink,[.3,-.4]);TC.set(key,c);return c}
 const PRESET=['Shimmer','Sheen','Shading','Colour shift','Halo','Waterproof','Fast drying','Wet','Dry','Limited edition','Favourite','Sample'];
