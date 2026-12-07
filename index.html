@@ -242,7 +242,7 @@ html{overflow-x:clip}
 </head>
 <body>
 <header class="band"><div class="wrap">
-  <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2c3.6 4.7 6.5 8.4 6.5 12a6.5 6.5 0 0 1-13 0C5.5 10.4 8.4 6.7 12 2z"/></svg></span><div><h1>Inkventory</h1><p id="st">Loading your inks…</p></div></div>
+  <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2c3.6 4.7 6.5 8.4 6.5 12a6.5 6.5 0 0 1-13 0C5.5 10.4 8.4 6.7 12 2z"/></svg></span><div><h1>Inkventory</h1></div></div>
   <nav class="tabs" aria-label="Section"><button type="button" data-v="inks" aria-pressed="true">Inks</button><button type="button" data-v="pens" aria-pressed="false">Pens</button></nav>
   <button id="new">+ New ink</button><button id="newpen" class="none">+ Add pen</button>
 </div></header>
@@ -592,7 +592,7 @@ const UP5={base:'#bc758e',shade:'#8a5069',shadeAmt:1,pool:.4,poolW:.3,chroma:'#9
 const up5=i=>i&&i.id==='nk-strawberry-chocolate'&&((i.base==='#b8708f'&&i.shade==='#6a3354')||(i.base==='#bc758e'&&i.shade==='#894c67')||(i.base==='#bb7594'&&i.shade==='#884c6c'))?Object.assign(i,UP5):null;
 if(!fresh&&inks.some(i=>up5(i)))saveLocal();
 if(fresh)saveLocal();
-const setSt=msg=>{$('#st').textContent=msg||(mode==='db'?'Saved to your Claude account':'Saved in this browser only')};
+let stShown=false;const setSt=msg=>{if(msg){if(!/…$/.test(msg))toast(msg);return}if(stShown)return;stShown=true;const k='inkventory.savenote.'+mode;try{if(localStorage.getItem(k))return;localStorage.setItem(k,'1')}catch{}toast(mode==='db'?'Your inks are saved to your Claude account.':'Your inks and pens are saved in this browser only, no account needed.')};
 function persist(ink){
  ink.updated=Date.now();
  if(mode==='db'&&col){Q[ink.id]=(Q[ink.id]||Promise.resolve()).then(()=>col.doc(ink.id).set(clean(ink))).catch(e=>setSt(e&&e.code==='quota_exceeded'?'Your shelf is full. Delete some inks to add more.':'Couldn’t save that change. Try again.'))}
