@@ -240,6 +240,7 @@ input[type=date]:disabled{opacity:.5}
 #plist{padding-top:clamp(28px,4vw,48px)}
 #ped.none,#plist.none,#prhead.none{display:none}
 .phead h2{margin-right:auto}
+#psort{width:auto;min-height:40px}
 .more{position:relative}
 .dots{width:44px;padding:0;font-size:22px;line-height:1;letter-spacing:.05em}
 .menu{position:absolute;right:0;top:calc(100% + 8px);z-index:20;width:260px;padding:14px 16px;display:grid;gap:14px;border-radius:18px;background:light-dark(rgba(255,255,255,.92),rgba(36,36,42,.95));-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid var(--edge);box-shadow:0 18px 40px -16px rgba(0,0,0,.35)}
@@ -398,7 +399,7 @@ html{overflow-x:clip}
 </main>
 <div class="band wrap none" id="nopen"><div class="empty">No pens yet. Press <b>+ Add pen</b> and upload a photo of one.</div></div>
 <section class="band" id="plist"><div class="wrap">
-  <div class="phead"><h2 id="pcnt">Inked up</h2><div class="more"><button type="button" class="dots" id="pmore" aria-expanded="false" aria-controls="pmenu" aria-label="View options">⋯</button><div class="menu none" id="pmenu"><label>Inked cards<input type="range" id="sz-in" min="280" max="720" step="10"></label><label>Resting cards<input type="range" id="sz-re" min="200" max="560" step="10"></label></div></div></div><div class="pgrid" id="pinked"></div>
+  <div class="phead"><h2 id="pcnt">Inked up</h2><select id="psort" aria-label="Sort pens"><option value="date">Recently inked</option><option value="brand">Brand</option><option value="name">Pen name</option></select><div class="more"><button type="button" class="dots" id="pmore" aria-expanded="false" aria-controls="pmenu" aria-label="View options">⋯</button><div class="menu none" id="pmenu"><label>Inked cards<input type="range" id="sz-in" min="280" max="720" step="10"></label><label>Resting cards<input type="range" id="sz-re" min="200" max="560" step="10"></label></div></div></div><div class="pgrid" id="pinked"></div>
   <div class="phead" id="prhead"><h2 id="prcnt" class="rest">Resting</h2></div><div class="pgrid" id="prest"></div>
 </div></section>
 </div>
@@ -981,7 +982,7 @@ function hydrate(el,p,big){const ink=inkOf(p),cv=el.querySelector('canvas.s'),im
  if(ink){if((big||el.clientWidth>380)&&ink.shape==='scallop'){cv.width=1440;cv.height=560;const T=tplFields(ink.seed,1440,560);if(T)paintTpl(cv.getContext('2d'),T,ink,[.3,-.4])}else cv.getContext('2d').drawImage(thumb(ink),0,0);el.querySelector('.nm').style.backgroundImage=`url(${thumbURL(ink)})`}
  im.onload=()=>placePen(im,p.capped,!ink);im.src=p.photo||PENPH}
 function renderPenGrid(){
- const on=pens.filter(p=>inkOf(p)),off=pens.filter(p=>!inkOf(p)),by=(a,b)=>(b.date||'').localeCompare(a.date||'')||a.name.localeCompare(b.name);on.sort(by);off.sort((a,b)=>a.name.localeCompare(b.name));
+ const on=pens.filter(p=>inkOf(p)),off=pens.filter(p=>!inkOf(p)),ps=$('#psort').value,nmc=(a,b)=>(a.name||'').localeCompare(b.name||'',undefined,{sensitivity:'base'}),br=p=>(p.name||'').trim().split(/\s+/)[0].toLowerCase(),bc=(a,b)=>br(a).localeCompare(br(b))||nmc(a,b),by=ps==='brand'?bc:ps==='name'?nmc:(a,b)=>(b.date||'').localeCompare(a.date||'')||nmc(a,b);on.sort(by);off.sort(ps==='brand'?bc:nmc);
  $('#pcnt').textContent=on.length===1?'Inked up · 1 pen':`Inked up · ${on.length} pens`;$('#prcnt').textContent=off.length===1?'Resting · 1 pen':`Resting · ${off.length} pens`;
  $('#prhead').classList.toggle('none',!off.length);
  for(const [box,list] of [[$('#pinked'),on],[$('#prest'),off]]){
@@ -1264,8 +1265,15 @@ $('#cardx').onclick=async()=>{if(!cur)return;const b=$('#cardx');b.disabled=true
   await saveFile(nm+'.png',png);toast('Card saved.')}catch{toast('The card wasn’t saved.')}finally{b.disabled=false;b.textContent='Export card'}};
 /* pen card: the same layout as the card on screen (all in % of the card), drawn at 1760 px wide */
 async function penCardPng(p){
- const ink=inkOf(p),W=1760,H=Math.round(W*11/16),q=W/100,px=W/700,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+ const ink=inkOf(p),W=1760,H=Math.round(W*11/16),q=W/100,px=W/700,c=document.createElement('canvas');
  await Promise.all(['600 20px Poppins','800 20px Poppins'].map(f=>document.fonts.load(f).catch(()=>{})));
+ const load0=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
+ /* where the pen goes, as on screen; the canvas grows to hold all of it, card or not */
+ const im=await load0(p.photo||PENPH);const tmp=new Image();tmp.src=im.src;await tmp.decode().catch(()=>{});placePen(tmp,p.capped,!ink);
+ const pw=parseFloat(tmp.style.width)/100*W,pl=parseFloat(tmp.style.left)/100*W,pt2=parseFloat(tmp.style.top)/100*H,ph=pw*im.naturalHeight/im.naturalWidth,rm=/rotate\(([-\d.]+)deg/.exec(tmp.style.transform||''),ra=rm?+rm[1]*Math.PI/180:0;
+ const pcx=pl+pw/2,pcy=pt2+ph/2,ex=(Math.abs(Math.cos(ra))*pw+Math.abs(Math.sin(ra))*ph)/2,ey=(Math.abs(Math.sin(ra))*pw+Math.abs(Math.cos(ra))*ph)/2,sm=26*px;
+ const X0=Math.floor(Math.min(0,pcx-ex-sm)),Y0=Math.floor(Math.min(0,pcy-ey-sm)),X1=Math.ceil(Math.max(W,pcx+ex+sm)),Y1=Math.ceil(Math.max(H,pcy+ey+sm));
+ c.width=X1-X0;c.height=Y1-Y0;const g=c.getContext('2d');g.translate(-X0,-Y0);
  const rr=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
  const load=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
  rr(0,0,W,H,20*px);g.save();g.clip();g.fillStyle='#fafaf6';g.fillRect(0,0,W,H);
@@ -1285,19 +1293,22 @@ async function penCardPng(p){
  tg.font=g.font;tg.letterSpacing=g.letterSpacing;tg.textBaseline='top';tg.fillStyle='#b3b0b8';lines.forEach((l,k)=>tg.fillText(l,0,.08*fs+k*lh+(lh-fs)/2));
  if(ink){const ti=await load(thumbURL(ink)).catch(()=>null);if(ti){const iw=bw*2.4,ih=iw*ti.naturalHeight/ti.naturalWidth;tg.globalCompositeOperation='source-in';tg.drawImage(ti,(bw-iw)*.78,(bh-ih)*.55,iw,ih)}}
  g.letterSpacing='0px';g.drawImage(t,tx,ty);
- /* pen: placed exactly as on screen */
- const im=await load(p.photo||PENPH);const tmp=new Image();tmp.src=im.src;await tmp.decode().catch(()=>{});placePen(tmp,p.capped,!ink);
- const pw=parseFloat(tmp.style.width)/100*W,pl=parseFloat(tmp.style.left)/100*W,pt2=parseFloat(tmp.style.top)/100*H,ph=pw*im.naturalHeight/im.naturalWidth,rot=/rotate\(([-\d.]+)deg/.exec(tmp.style.transform||'');
- g.save();g.filter=ink?`drop-shadow(${5*px}px ${12*px}px ${9*px}px rgba(30,20,40,.28)) drop-shadow(${2*px}px ${3*px}px ${2*px}px rgba(30,20,40,.2))`:`drop-shadow(${9*px}px ${5*px}px ${8*px}px rgba(30,20,40,.24)) drop-shadow(${2*px}px ${1*px}px ${2*px}px rgba(30,20,40,.18))`;
- g.translate(pl+pw/2,pt2+ph/2);if(rot)g.rotate(+rot[1]*Math.PI/180);g.drawImage(im,-pw/2,-ph/2,pw,ph);g.restore();
+ const pen=()=>{g.save();g.filter=ink?`drop-shadow(${5*px}px ${12*px}px ${9*px}px rgba(30,20,40,.28)) drop-shadow(${2*px}px ${3*px}px ${2*px}px rgba(30,20,40,.2))`:`drop-shadow(${9*px}px ${5*px}px ${8*px}px rgba(30,20,40,.24)) drop-shadow(${2*px}px ${1*px}px ${2*px}px rgba(30,20,40,.18))`;
+ g.translate(pcx,pcy);if(ra)g.rotate(ra);g.drawImage(im,-pw/2,-ph/2,pw,ph);g.restore()};
  /* info */
  const sfs=Math.max(12*px,2.1*q),bfs2=Math.max(13*px,2.6*q),yb=H*.95-sfs*.2;g.textBaseline='alphabetic';
  const two=(b,sm,x,al)=>{g.textAlign=al;if(sm){g.font=`400 ${sfs}px Poppins,sans-serif`;g.fillStyle='#615c68';g.fillText(sm,x,yb)}g.font=`600 ${bfs2}px Poppins,sans-serif`;g.fillStyle='#1d1c21';g.fillText(b,x,sm?yb-sfs*1.35:yb)};
  two(p.name||'Untitled pen',p.nib||'',W*.05,'left');if(ink&&p.date)two('Inked '+fmtD(p.date),daysIn(p.date),W*.95,'right');
- g.restore();return new Promise(res=>c.toBlob(res,'image/png'))}
+ g.restore();pen();
+ /* trim the empty margin the rotated photo leaves */
+ const d=g.getImageData(0,0,c.width,c.height).data;let a0=c.width,b0=c.height,a1=0,b1=0;for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(d[(y*c.width+x)*4+3]>2){if(x<a0)a0=x;if(x>a1)a1=x;if(y<b0)b0=y;if(y>b1)b1=y}
+ const o=document.createElement('canvas');o.width=a1-a0+1;o.height=b1-b0+1;o.getContext('2d').drawImage(c,-a0,-b0);
+ return new Promise(res=>o.toBlob(res,'image/png'))}
 $('#pcardx').onclick=async()=>{if(!pcur)return;const b=$('#pcardx');b.disabled=true;b.textContent='Making card…';
  try{const p=pcur,png=await penCardPng(p),nm=(p.name||'pen').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-').toLowerCase()||'pen';
   await saveFile(nm+'.png',png);toast('Card saved.')}catch(e){console.error(e);toast('The card wasn’t saved.')}finally{b.disabled=false;b.textContent='Export card'}};
+{const ps=$('#psort');try{const v=localStorage.getItem('inkventory.psort');if(v&&[...ps.options].some(o=>o.value===v))ps.value=v}catch{}
+ ps.addEventListener('change',()=>{try{localStorage.setItem('inkventory.psort',ps.value)}catch{}renderPenGrid()})}
 /* backup: everything in one JSON file, and back again (merged by id, so nothing is lost) */
 {const b=$('#hmore'),m=$('#hmenu'),set=o=>{m.classList.toggle('none',!o);b.setAttribute('aria-expanded',o)};b.onclick=e=>{e.stopPropagation();set(m.classList.contains('none'))};
  document.addEventListener('click',e=>{if(!m.contains(e.target)&&e.target!==b)set(false)});document.addEventListener('keydown',e=>{if(e.key==='Escape')set(false)});
