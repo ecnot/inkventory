@@ -20,7 +20,7 @@ Add your pens with a photo. The pen is cut out of a plain background and laid at
 
 Pick the ink by typing to search, and Inkventory keeps a history of what each pen has held. Use the ⋯ menu to resize the cards.
 
-![Pens](screenshots/pens.webp)
+![Inked pens laid across their inks, resting pens below](screenshots/pens.webp)
 
 ![A Pilot Kakuno filled with Wearingeul Hades](screenshots/pen-editor.webp)
 
