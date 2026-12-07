@@ -945,12 +945,20 @@ function setView(v){if(v===view)return;if(saveT)commit();if(view==='inks')leaveI
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)setView(b.dataset.v)});
 
 /* cut the pen out of a plain background, straighten it to the shared angle with the cap up, nib down */
+/* cut-outs of clear pens come back half see-through; fill the pen's whole outline so clear plastic reads as clear plastic, not a ghost */
+function solidify(A,W,H){const N=W*H,m=new Uint8Array(N);for(let i=0;i<N;i++)m[i]=A[i]>.1?1:0;
+ const out=new Uint8Array(N),st=[];const push=i=>{if(!m[i]&&!out[i]){out[i]=1;st.push(i)}};
+ for(let x=0;x<W;x++){push(x);push((H-1)*W+x)}for(let y=0;y<H;y++){push(y*W);push(y*W+W-1)}
+ while(st.length){const i=st.pop(),x=i%W;if(x>0)push(i-1);if(x<W-1)push(i+1);if(i>=W)push(i-W);if(i<N-W)push(i+W)}
+ let f=new Uint8Array(N);for(let i=0;i<N;i++)f[i]=out[i]?0:1;
+ for(let it=0;it<2;it++){const g=new Uint8Array(N);for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;g[i]=f[i]&f[i-1]&f[i+1]&f[i-W]&f[i+W]}f=g}
+ for(let i=0;i<N;i++)if(!out[i])A[i]=f[i]?1:Math.max(A[i],Math.min(1,A[i]*2.5))}
 async function processPen(file){
  const url=URL.createObjectURL(file);let img;try{img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url})}finally{URL.revokeObjectURL(url)}
  const s=Math.min(1,1100/Math.max(img.naturalWidth,img.naturalHeight)),W=Math.round(img.naturalWidth*s),H=Math.round(img.naturalHeight*s),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,W,H);
  const im=x.getImageData(0,0,W,H),D=im.data,N=W*H,A=new Float32Array(N);
  let tr=0,bn=0;const bord=[];for(let i=0;i<W;i++)bord.push(i,(H-1)*W+i);for(let j=0;j<H;j++)bord.push(j*W,j*W+W-1);for(const i of bord){bn++;if(D[i*4+3]<200)tr++}
- if(tr/bn>.5){for(let i=0;i<N;i++)A[i]=D[i*4+3]/255}else{
+ if(tr/bn>.5){for(let i=0;i<N;i++)A[i]=D[i*4+3]/255;solidify(A,W,H)}else{
   const ch=k=>bord.map(i=>D[i*4+k]).sort((a,b)=>a-b)[bord.length>>1],bg=[ch(0),ch(1),ch(2)],T=30;
   const dist=new Float32Array(N);for(let i=0;i<N;i++)dist[i]=Math.max(Math.abs(D[i*4]-bg[0]),Math.abs(D[i*4+1]-bg[1]),Math.abs(D[i*4+2]-bg[2]));
   const B=new Uint8Array(N),st=[];for(const i of bord)if(dist[i]<T&&!B[i]){B[i]=1;st.push(i)}
