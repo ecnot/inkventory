@@ -4,7 +4,7 @@ A swatch book for fountain pen inks, and the pens they're filled with.
 
 **Live:** https://ecnot.github.io/inkventory/
 
-![Inkventory shelf](screenshots/shelf.webp)
+![The shelf: nine inks with their generated swatches and tags](screenshots/shelf.webp)
 
 ## Inks
 
@@ -12,7 +12,7 @@ Each ink gets a generated watercolour swatch with its shading, colour shift, edg
 
 Start from a photo of a real swatch: the app matches its colours, then you fine-tune with the eyedroppers. Tag your inks however you like and filter the shelf by brand, colour or tag.
 
-![Ink editor](screenshots/editor.webp)
+![Editing Wearingeul A Dream within a Dream, a shimmering purple](screenshots/editor.webp)
 
 ## Pens
 
@@ -22,7 +22,7 @@ Pick the ink by typing to search, and Inkventory keeps a history of what each pe
 
 ![Pens](screenshots/pens.webp)
 
-![Pen editor](screenshots/pen-editor.webp)
+![A Pilot Kakuno filled with Wearingeul Hades](screenshots/pen-editor.webp)
 
 ## Your data
 
