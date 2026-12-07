@@ -1060,7 +1060,7 @@ const AI_MODEL='onnx-community/ormbg-ONNX';
 const AI_CODE=`let T,R,dev='';
 const ld=async(cpu)=>{T=T||await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1');T.env.allowLocalModels=false;
  const seen={},prog=e=>{if(e.status!=='progress'||!e.total)return;seen[e.file]=[e.loaded,e.total];let a=0,b=0;for(const k in seen){a+=seen[k][0];b+=seen[k][1]}if(b>5e6)say({prog:a/b})};
- const opts=(!cpu&&('gpu' in navigator))?[['webgpu','fp16'],['wasm','uint8']]:[['wasm','uint8']];
+ const opts=[['wasm','uint8']]; /* CPU everywhere: WebGPU support for this model is still patchy (Firefox fails on MaxPool) */
  for(const [device,dtype] of opts){try{R=await T.pipeline('background-removal','${AI_MODEL}',{device,dtype,progress_callback:prog});dev=device;break}catch(e){if(device==='wasm')throw e}}};
 let ready=null;
 const run=async(blob)=>{const img=await T.RawImage.fromBlob(blob),out=await R(img),o=Array.isArray(out)?out[0]:out;return o.toBlob('image/png')};
