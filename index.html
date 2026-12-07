@@ -347,7 +347,7 @@ html{overflow-x:clip}
       <div class="pbtns"><label class="btnl" for="pfile">Upload photo</label><button type="button" class="linkb" data-url="p">From a link</button></div><input type="file" id="pfile" accept="image/*" class="vh">
       <div class="urlrow none" data-row="p"><input type="url" placeholder="Paste an image link, https://…" aria-label="Image link"><button type="button">Load</button></div>
     </div>
-    <div class="acts pph" id="pphoto"><button type="button" id="pflip">Flip pen</button><label class="chk"><input type="checkbox" id="p-capped">Cap on, no nib in the photo</label></div>
+    <div class="acts pph" id="pphoto"><button type="button" id="pflip">Flip pen</button><button type="button" id="pai" title="Uses an AI model that runs in your browser, so your photo stays on your device. The first time, it downloads about 45 MB.">✦ AI cut-out</button><label class="chk"><input type="checkbox" id="p-capped">Cap on, no nib in the photo</label></div>
     <div class="f combo"><label for="p-ink">Filled with</label>
       <div class="cbox"><span class="cdot" id="p-dot" aria-hidden="true"></span><input type="text" id="p-ink" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="p-list" placeholder="Type to search your inks" autocomplete="off"></div>
       <ul class="clist none" id="p-list" role="listbox" aria-label="Inks"></ul></div>
@@ -984,7 +984,7 @@ async function processPen(file){
 function encode(cv){let u=cv.toDataURL('image/webp',.88);if(!u.startsWith('data:image/webp'))u=cv.toDataURL('image/png');
  if(u.length>400000){const t=document.createElement('canvas');t.width=Math.round(cv.width*.72);t.height=Math.round(cv.height*.72);t.getContext('2d').drawImage(cv,0,0,t.width,t.height);return encode(t)}return u}
 async function flipPhoto(src){const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d');x.translate(c.width,c.height);x.rotate(Math.PI);x.drawImage(img,0,0);return encode(c)}
-function loadPenPhoto(file){if(!file||!pcur||!/^image\//.test(file.type))return;const p=pcur;setSt('Cutting out your pen…');
+function loadPenPhoto(file,viaAI){if(!file||!pcur||!/^image\//.test(file.type))return;const p=pcur;if(!viaAI)lastPenFile.set(p.id,file);if(aiNext&&!viaAI){aiNext=false;runAI(p,file);return}setSt('Cutting out your pen…');
  processPen(file).then(r=>{p.photo=r.photo;p.capped=r.capped;persistPen(p);setSt();if(p===pcur){pfill();renderBig()}renderPenGrid();toast(r.capped?'Pen cut out. Looks like the cap is on: it will lie across the swatch.':'Pen cut out. The nib will rest in the ink.')})
   .catch(()=>{setSt();toast('Couldn’t find a pen in that photo. Try one on a plain, light background.')})}
 
@@ -1013,7 +1013,7 @@ $('#p-date').addEventListener('change',e=>{if(!pcur||!isD(e.target.value))return
 $('#p-capped').addEventListener('change',e=>{if(!pcur)return;pcur.capped=e.target.checked;persistPen(pcur);renderBig();renderPenGrid()});
 $('#pflip').onclick=()=>{if(!pcur||!pcur.photo)return;const p=pcur;flipPhoto(p.photo).then(u=>{p.photo=u;persistPen(p);if(p===pcur)renderBig();renderPenGrid()}).catch(()=>{})};
 $('#pclean').onclick=()=>setPenInk('');
-$('#pfile').addEventListener('change',e=>{loadPenPhoto(e.target.files[0]);e.target.value=''});
+$('#pfile').addEventListener('change',e=>{loadPenPhoto(e.target.files[0]);e.target.value=''});$('#pfile').addEventListener('cancel',()=>{aiNext=false});
 {const d=$('#pdrop');d.addEventListener('dragover',e=>{e.preventDefault();d.classList.add('over')});d.addEventListener('dragleave',()=>d.classList.remove('over'));d.addEventListener('drop',e=>{e.preventDefault();d.classList.remove('over');loadPenPhoto(e.dataTransfer.files[0])})}
 $('#pback').onclick=plistView;
 {const b=$('#pmore'),m=$('#pmenu'),set=o=>{m.classList.toggle('none',!o);b.setAttribute('aria-expanded',o)};b.onclick=e=>{e.stopPropagation();set(m.classList.contains('none'))};
@@ -1052,6 +1052,35 @@ if(document.fonts)Promise.all([document.fonts.load('40px "Patrick Hand"'),docume
  document.addEventListener('click',e=>{const el=e.target.closest('input[type=color]');if(el){e.preventDefault();tgt===el&&!P.classList.contains('none')?close():open(el);return}if(tgt&&!P.contains(e.target))close()},true);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&tgt){close();e.stopPropagation()}},true);
  addEventListener('resize',()=>tgt&&place());addEventListener('scroll',()=>tgt&&place(),{passive:true,capture:true})}
+
+/* AI cut-out: an MIT-licensed background-removal model (BiRefNet lite) that runs in the browser, so photos never leave the device.
+   Loaded on first use only; the browser caches it afterwards. The transparent result goes through the usual pen pipeline. */
+const lastPenFile=new Map();let aiNext=false,AI=null;
+const AI_MODEL='onnx-community/ormbg-ONNX';
+const AI_WORKER=`let T,R;
+const ld=async()=>{T=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1');T.env.allowLocalModels=false;
+ const seen={},prog=e=>{if(e.status!=='progress'||!e.total)return;seen[e.file]=[e.loaded,e.total];let a=0,b=0;for(const k in seen){a+=seen[k][0];b+=seen[k][1]}if(b>5e6)postMessage({prog:a/b})};
+ const opts=('gpu' in navigator)?[['webgpu','fp16'],['wasm','uint8']]:[['wasm','uint8']];
+ for(const [device,dtype] of opts){try{R=await T.pipeline('background-removal','${AI_MODEL}',{device,dtype,progress_callback:prog});break}catch(e){if(device==='wasm')throw e}}};
+let ready=null;
+onmessage=async e=>{const {id,blob}=e.data;try{ready=ready||ld();await ready;postMessage({busy:1});
+ const img=await T.RawImage.fromBlob(blob),out=await R(img),o=Array.isArray(out)?out[0]:out;postMessage({id,png:await o.toBlob('image/png')})}
+ catch(err){ready=null;postMessage({id,error:String(err&&err.message||err)})}};`;
+let aiW=null,aiSeq=0;const aiJobs=new Map();
+function aiWorker(){if(aiW)return aiW;aiW=new Worker(URL.createObjectURL(new Blob([AI_WORKER],{type:'text/javascript'})),{type:'module'});
+ aiW.onmessage=e=>{const d=e.data;if(d.prog!=null){toast(`Downloading the cut-out model, one time only… ${Math.round(d.prog*100)}%`);return}if(d.busy){toast('Cutting out your pen with AI…');return}
+  const j=aiJobs.get(d.id);if(!j)return;aiJobs.delete(d.id);d.error?j.rej(new Error(d.error)):j.res(d)};
+ aiW.onerror=e=>{for(const j of aiJobs.values())j.rej(e);aiJobs.clear();aiW=null};return aiW}
+async function aiCut(file){const bmp=await createImageBitmap(file),k=Math.min(1,1600/Math.max(bmp.width,bmp.height)),W=Math.round(bmp.width*k),H=Math.round(bmp.height*k);
+ const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(bmp,0,0,W,H);
+ const blob=await new Promise(res=>c.toBlob(res,'image/png'));toast('Starting the AI cut-out…');
+ const d=await new Promise((res,rej)=>{const id=++aiSeq;aiJobs.set(id,{res,rej});aiWorker().postMessage({id,blob,W,H})});
+ return new File([d.png],'cutout.png',{type:'image/png'})}
+async function runAI(p,file){const b=$('#pai');b.disabled=true;b.textContent='✦ Working…';
+ try{const f=await aiCut(file);if(p===pcur)loadPenPhoto(f,true);else{const r=await processPen(f);p.photo=r.photo;p.capped=r.capped;persistPen(p);renderPenGrid()}}
+ catch(e){console.error(e);toast('The AI cut-out couldn’t run here. It needs a recent browser and an internet connection the first time.')}
+ finally{b.disabled=false;b.textContent='✦ AI cut-out'}}
+$('#pai').onclick=()=>{if(!pcur)return;const f=lastPenFile.get(pcur.id);if(f)runAI(pcur,f);else{aiNext=true;toast('Choose the original photo and it will be cut out with AI.');$('#pfile').click()}};
 
 /* photo from a link: works when the image's site lets other pages load it (most image hosts and shops do) */
 async function fileFromUrl(u){const res=await fetch(u,{mode:'cors',credentials:'omit'});if(!res.ok)throw 0;const b=await res.blob();if(!/^image\//.test(b.type))throw 1;return new File([b],'linked',{type:b.type})}
