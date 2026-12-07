@@ -993,12 +993,28 @@ document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.cl
 /* cut the pen out of a plain background, straighten it to the shared angle with the cap up, nib down */
 /* cut-outs of clear pens come back half see-through: firm up anything faint that is part of the pen, but leave real gaps (like a clip) open */
 function solidify(A,W,H){for(let i=0;i<W*H;i++){const a=A[i];A[i]=a<.04?0:a>.45?1:(a-.04)/.41}}
+/* the outer edge of an AI mask is soft and still carries the photo's background: tighten it there, and give the
+   edge pixels the pen's own colour from just inside, so no light rim shows on the ink. See-through parts inside are left alone. */
+function defringe(D,Ar,A,W,H){const N=W*H,ext=new Uint8Array(N),st=[];
+ const seed=i=>{if(!ext[i]&&Ar[i]<.5){ext[i]=1;st.push(i)}};for(let i=0;i<W;i++){seed(i);seed((H-1)*W+i)}for(let j=0;j<H;j++){seed(j*W);seed(j*W+W-1)}
+ const nb=(i,f)=>{const x=i%W;if(x>0)f(i-1);if(x<W-1)f(i+1);if(i>=W)f(i-W);if(i<N-W)f(i+W)};
+ while(st.length){const i=st.pop();nb(i,seed)}
+ /* band: the outside plus a few pixels in */
+ const band=new Uint8Array(N);let fr=[];for(let i=0;i<N;i++)if(ext[i]){band[i]=1;fr.push(i)}
+ for(let k=0;k<3;k++){const nx=[];for(const i of fr)nb(i,j=>{if(!band[j]){band[j]=1;nx.push(j)}});fr=nx}
+ for(let i=0;i<N;i++)if(band[i])A[i]=sstep(.3,.8,Ar[i]);
+ /* push solid colour outward into the band */
+ const ok=new Uint8Array(N);for(let i=0;i<N;i++)ok[i]=!band[i]&&Ar[i]>.85?1:0;
+ for(let pass=0;pass<8;pass++){const set=[];
+  for(let i=0;i<N;i++){if(ok[i]||!band[i]||A[i]<=0)continue;let r=0,g=0,b=0,n=0;nb(i,j=>{if(ok[j]===1){r+=D[j*4];g+=D[j*4+1];b+=D[j*4+2];n++}});if(n)set.push(i,r/n,g/n,b/n)}
+  for(let k=0;k<set.length;k+=4){const i=set[k];D[i*4]=set[k+1];D[i*4+1]=set[k+2];D[i*4+2]=set[k+3];ok[i]=2}
+  for(let i=0;i<N;i++)if(ok[i]===2)ok[i]=1}}
 async function processPen(file){
  const url=URL.createObjectURL(file);let img;try{img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url})}finally{URL.revokeObjectURL(url)}
  const s=Math.min(1,1100/Math.max(img.naturalWidth,img.naturalHeight)),W=Math.round(img.naturalWidth*s),H=Math.round(img.naturalHeight*s),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,W,H);
  const im=x.getImageData(0,0,W,H),D=im.data,N=W*H,A=new Float32Array(N);
  let tr=0,bn=0;const bord=[];for(let i=0;i<W;i++)bord.push(i,(H-1)*W+i);for(let j=0;j<H;j++)bord.push(j*W,j*W+W-1);for(const i of bord){bn++;if(D[i*4+3]<200)tr++}
- let Araw=null;if(tr/bn>.5){for(let i=0;i<N;i++)A[i]=D[i*4+3]/255;Araw=A.slice();solidify(A,W,H)}else{
+ let Araw=null;if(tr/bn>.5){for(let i=0;i<N;i++)A[i]=D[i*4+3]/255;Araw=A.slice();solidify(A,W,H);defringe(D,Araw,A,W,H)}else{
   const ch=k=>bord.map(i=>D[i*4+k]).sort((a,b)=>a-b)[bord.length>>1],bg=[ch(0),ch(1),ch(2)],T=30;
   const dist=new Float32Array(N);for(let i=0;i<N;i++)dist[i]=Math.max(Math.abs(D[i*4]-bg[0]),Math.abs(D[i*4+1]-bg[1]),Math.abs(D[i*4+2]-bg[2]));
   const B=new Uint8Array(N),st=[];for(const i of bord)if(dist[i]<T&&!B[i]){B[i]=1;st.push(i)}
