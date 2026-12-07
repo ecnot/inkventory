@@ -105,6 +105,11 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 #ccv{display:block;max-width:100%;touch-action:none;cursor:crosshair;margin:12px 0 6px;border-radius:6px}
 .err{color:#c0392b!important;min-height:1.2em;margin:0 0 8px!important}
 .acts{display:flex;flex-wrap:wrap;gap:8px}
+.twbox{max-width:460px;display:grid;gap:14px}
+.twc{display:flex;flex-wrap:wrap;gap:8px}
+.twc button{display:inline-flex;align-items:center;gap:7px;padding:6px 12px 6px 8px;border-radius:999px;font:500 14px/1.2 Poppins,sans-serif;background:light-dark(#e4e1dc,rgba(255,255,255,.14));border:1px solid light-dark(#d3cfc8,rgba(255,255,255,.18));color:var(--ink)}
+.twc button i{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.twc button.best{outline:2px solid var(--acc,#3a5fa8);outline-offset:1px;font-weight:700}
 .none{display:none}
 .empty{padding:40px 20px;text-align:center;border:1px dashed var(--line);border-radius:14px;background:var(--panel);color:var(--mute)}
 .shelfhead{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;margin-bottom:16px}
@@ -379,6 +384,12 @@ html{overflow-x:clip}
   <canvas id="ccv" aria-label="Your photo. Drag to select the swatch."></canvas>
   <p id="cmsg" class="err" role="alert"></p>
   <div class="acts"><button type="button" class="pri" id="cok">Match colours</button><button type="button" id="ccancel">Cancel</button></div>
+</div></div>
+<div id="tagw" class="modal none" role="dialog" aria-modal="true" aria-labelledby="twt"><div class="mbox twbox">
+  <h3 id="twt">No colour tag yet</h3>
+  <p id="twp">Tag it with a colour so you can find it on the shelf.</p>
+  <div class="twc" id="twc"></div>
+  <div class="acts"><button type="button" id="twleave">Leave without one</button><button type="button" id="twstay">Keep editing</button></div>
 </div></div>
 <div id="toast" class="none" role="status"><span id="tmsg"></span><button id="undo">Undo</button></div>
 
@@ -819,7 +830,8 @@ const TC=new Map();
 function thumb(ink){const key=JSON.stringify([ink.shape,ink.base,ink.shade,ink.sheen,ink.shimmer,ink.chroma,ink.shadeAmt,ink.pool,ink.sheenAmt,ink.shimmerAmt,ink.chromaAmt,ink.poolW,ink.rim,ink.op,ink.seed]);
  if(TC.has(key))return TC.get(key);if(TC.size>80)TC.delete(TC.keys().next().value);
  const c=document.createElement('canvas');c.width=720;c.height=280;if(ink.shape==='scallop'){const T=tplFields(ink.seed,720,280);if(!T)return c;paintTpl(c.getContext('2d'),T,ink,[.3,-.4])}else paint(c.getContext('2d'),fields(ink.seed,720,280,'swatch',ink.shape,true),ink,[.3,-.4]);TC.set(key,c);return c}
-const PRESET=['Shimmer','Sheen','Shading','Colour shift','Halo','Waterproof','Fast drying','Wet','Dry','Limited edition','Favourite','Sample'];
+const COLTAGS=['Red','Orange','Yellow','Green','Teal','Blue','Purple','Pink','Brown','Black','Grey'];
+const PRESET=[...COLTAGS,'Shimmer','Sheen','Shading','Colour shift','Halo','Waterproof','Fast drying','Wet','Dry','Limited edition','Favourite','Sample'];
 /* colour families for the shelf filter */
 const FAMS=['Red','Orange','Yellow','Green','Teal','Blue','Purple','Pink','Brown','Grey','Black'];
 function fam(h){const [r,g,b]=hex2(h).map(v=>v/255),mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn,sa=d?d/(1-Math.abs(2*l-1)):0;
@@ -966,7 +978,7 @@ function setView(v){if(v===view)return;if(saveT)commit();if(view==='inks')leaveI
  for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-pressed',b.dataset.v===v);
  $('#v-inks').classList.toggle('none',v!=='inks');$('#v-pens').classList.toggle('none',v!=='pens');$('#new').classList.toggle('none',v!=='inks');$('#newpen').classList.toggle('none',v!=='pens');
  if(v==='pens'){pedit=false;renderPens()}else{iedit=false;stopPick();fill();renderShelf()}scrollTo(0,0)}
-document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)setView(b.dataset.v)});
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;const v=b.dataset.v;if(view==='inks'&&v!=='inks')tagGuard(()=>setView(v));else setView(v)});
 
 /* cut the pen out of a plain background, straighten it to the shared angle with the cap up, nib down */
 /* cut-outs of clear pens come back half see-through: firm up anything faint that is part of the pen, but leave real gaps (like a clip) open */
@@ -1162,6 +1174,28 @@ $('#pai').onclick=()=>{if(!pcur)return;const f=lastPenFile.get(pcur.id);if(f){qu
   L.style.left=lx+'px';L.style.top=ly+'px';L.classList.remove('none')};
  im.addEventListener('pointermove',move);im.addEventListener('pointerdown',move);
  im.addEventListener('pointerleave',()=>L.classList.add('none'))}
+/* a gentle nudge when leaving an ink with no colour tag: one click tags it and carries on */
+const COLSW={Red:'#c0392b',Orange:'#e67e22',Yellow:'#f1c40f',Green:'#3f9b4a',Teal:'#1f9a95',Blue:'#2f5fb3',Purple:'#7b3fa0',Pink:'#e07aa6',Brown:'#7a4e2d',Black:'#222',Grey:'#8a8a8a'};
+function guessCol(hex){const [r,g,b]=hex2(hex).map(v=>v/255),mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn,sat=d?d/(1-Math.abs(2*l-1)):0;
+ if(l<.13||(l<.22&&sat<.25))return'Black';if(sat<.14)return'Grey';
+ let h=mx===r?((g-b)/d+6)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;
+ if(h<15||h>=345)return l>.62?'Pink':l<.3?'Brown':'Red';if(h<45)return l<.42||sat<.4?'Brown':'Orange';if(h<70)return l<.35?'Brown':'Yellow';
+ if(h<160)return'Green';if(h<195)return'Teal';if(h<255)return'Blue';if(h<290)return'Purple';return l>.55?'Pink':'Purple'}
+const hasCol=i=>i.tags.some(t=>COLTAGS.some(c=>c.toLowerCase()===t.toLowerCase()));
+let twNext=null;
+function tagGuard(next){
+ const skip=!iedit||!cur||!inks.includes(cur)||hasCol(cur)||(freshInk&&freshInk.it===cur&&snapOf(cur,clean)===freshInk.s);
+ if(skip){next();return}
+ twNext=next;const best=guessCol(cur.base);$('#twt').textContent=(cur.name?cur.name+' has':'This ink has')+' no colour tag';
+ $('#twc').innerHTML=[best,...COLTAGS.filter(c=>c!==best)].map(c=>`<button type="button" data-c="${c}"${c===best?' class="best"':''}><i style="background:${COLSW[c]}"></i>${c}</button>`).join('');
+ $('#tagw').classList.remove('none');$('#twc').querySelector('button').focus()}
+const twClose=()=>{$('#tagw').classList.add('none');const n=twNext;twNext=null;return n};
+$('#twc').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;if(cur&&cur.tags.length<12){cur.tags.push(b.dataset.c);renderTags();clearTimeout(saveT);saveT=null;persist(cur)}const n=twClose();if(n)n()});
+$('#twleave').onclick=()=>{const n=twClose();if(n)n()};
+$('#twstay').onclick=()=>{twClose();$('#f-tag').focus()};
+$('#tagw').addEventListener('click',e=>{if(e.target.id==='tagw'){twClose()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&twNext){twClose();$('#f-tag').focus()}});
+{const ib=$('#iback').onclick,nw=$('#new').onclick;$('#iback').onclick=()=>tagGuard(ib);$('#new').onclick=()=>{if(view==='inks')tagGuard(nw);else nw()}}
 /* photo from a link: works when the image's site lets other pages load it (most image hosts and shops do) */
 async function fileFromUrl(u){const res=await fetch(u,{mode:'cors',credentials:'omit'});if(!res.ok)throw 0;const b=await res.blob();if(!/^image\//.test(b.type))throw 1;return new File([b],'linked',{type:b.type})}
 const isImgUrl=t=>/^https?:\/\/\S+$/i.test(t);
