@@ -1060,19 +1060,22 @@ const AI_MODEL='onnx-community/ormbg-ONNX';
 const AI_CODE=`let T,R,dev='';
 const ld=async(cpu)=>{T=T||await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1');T.env.allowLocalModels=false;
  const seen={},prog=e=>{if(e.status!=='progress'||!e.total)return;seen[e.file]=[e.loaded,e.total];let a=0,b=0;for(const k in seen){a+=seen[k][0];b+=seen[k][1]}if(b>5e6)say({prog:a/b})};
- const opts=[['wasm','uint8']]; /* CPU everywhere: WebGPU support for this model is still patchy (Firefox fails on MaxPool) */
+ const opts=(!cpu&&('gpu' in navigator))?[['webgpu','fp16'],['wasm','uint8']]:[['wasm','uint8']];
  for(const [device,dtype] of opts){try{R=await T.pipeline('background-removal','${AI_MODEL}',{device,dtype,progress_callback:prog});dev=device;break}catch(e){if(device==='wasm')throw e}}};
 let ready=null;
 const run=async(blob)=>{const img=await T.RawImage.fromBlob(blob),out=await R(img),o=Array.isArray(out)?out[0]:out;return o.toBlob('image/png')};
-const job=async({id,blob})=>{try{ready=ready||ld();await ready;say({busy:1});let png;
-  try{png=await run(blob)}catch(e){if(dev!=='webgpu')throw e;ready=ld(true);await ready;png=await run(blob)}
-  say({id,png})}catch(err){ready=null;say({id,error:String(err&&err.message||err)})}};`;
+const job=async({id,blob,cpu})=>{try{ready=ready||ld(cpu);await ready;say({busy:1});say({id,png:await run(blob)})}
+  catch(err){const gpu=dev==='webgpu';ready=null;say({id,gpuFail:gpu,error:String(err&&err.message||err)})}};`;
 const AI_WORKER=AI_CODE+'const say=m=>postMessage(m);onmessage=e=>job(e.data);';
 let aiW=null,aiSeq=0;const aiJobs=new Map();
 let aiInline=null;
 async function aiInlineRun(msg){if(!aiInline){const say=m=>aiHandle({data:m});aiInline=new Function('say',AI_CODE.replace(/^/,'')+';return job;')(say)}return aiInline(msg)}
 function aiHandle(e){const d=e.data;if(d.prog!=null){toast(`Downloading the cut-out model, one time only… ${Math.round(d.prog*100)}%`);return}if(d.busy){toast('Cutting out your pen with AI…');return}
-  const j=aiJobs.get(d.id);if(!j)return;aiJobs.delete(d.id);d.error?j.rej(new Error(d.error)):j.res(d)}
+  const j=aiJobs.get(d.id);if(!j)return;
+  if(d.gpuFail&&!j.msg.cpu){aiCPU=true;try{localStorage.setItem('inkventory.aicpu','1')}catch{}if(aiW){aiW.terminate();aiW=null}aiInline=null;j.msg.cpu=true;aiSend(j.msg);return}
+  aiJobs.delete(d.id);d.error?j.rej(new Error(d.error)):j.res(d)}
+let aiCPU=false;try{aiCPU=localStorage.getItem('inkventory.aicpu')==='1'}catch{}
+function aiSend(msg){if(aiBroken||typeof Worker==='undefined'){aiInlineRun(msg);return}try{aiWorker().postMessage(msg)}catch{aiBroken=true;aiInlineRun(msg)}}
 function aiWorker(){if(aiW)return aiW;aiW=new Worker(URL.createObjectURL(new Blob([AI_WORKER],{type:'text/javascript'})),{type:'module'});
  aiW.onmessage=aiHandle;
  aiW.onerror=e=>{e.preventDefault&&e.preventDefault();aiBroken=true;aiW=null;const js=[...aiJobs.entries()];for(const [id,j] of js)aiInlineRun(j.msg).catch(er=>{aiJobs.delete(id);j.rej(er)})};return aiW}
@@ -1080,7 +1083,7 @@ let aiBroken=false;
 async function aiCut(file){const bmp=await createImageBitmap(file),k=Math.min(1,1600/Math.max(bmp.width,bmp.height)),W=Math.round(bmp.width*k),H=Math.round(bmp.height*k);
  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(bmp,0,0,W,H);
  const blob=await new Promise(res=>c.toBlob(res,'image/png'));toast('Starting the AI cut-out…');
- const d=await new Promise((res,rej)=>{const id=++aiSeq,msg={id,blob};aiJobs.set(id,{res,rej,msg});if(aiBroken||typeof Worker==='undefined'){aiInlineRun(msg);return}try{aiWorker().postMessage(msg)}catch{aiBroken=true;aiInlineRun(msg)}});
+ const d=await new Promise((res,rej)=>{const id=++aiSeq,msg={id,blob,cpu:aiCPU};aiJobs.set(id,{res,rej,msg});aiSend(msg)});
  return new File([d.png],'cutout.png',{type:'image/png'})}
 async function runAI(p,file){const b=$('#pai');b.disabled=true;b.textContent='✦ Working…';
  try{const f=await aiCut(file);if(p===pcur)loadPenPhoto(f,true);else{const r=await processPen(f);p.photo=r.photo;p.capped=r.capped;persistPen(p);renderPenGrid()}}
