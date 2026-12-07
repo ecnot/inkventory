@@ -239,6 +239,13 @@ input[type=date]:disabled{opacity:.5}
 .menu input{--c0:light-dark(#d3cec6,#4a4844);--c:var(--c0)}
 .menu input::-webkit-slider-runnable-track{height:10px;border-radius:5px;border:0}.menu input::-moz-range-track{height:10px;border-radius:5px;border:0}.menu input::-webkit-slider-thumb{margin-top:-7px}
 #pmenu.none{display:none}
+header.band{position:relative;z-index:30}
+.hact{display:flex;align-items:center;gap:10px;flex:none}
+.hmore{display:block!important}
+.hmenu.none{display:none}
+.hmenu{gap:6px;width:290px;padding:10px;background:light-dark(#fcfbf9,#222226);-webkit-backdrop-filter:none;backdrop-filter:none}
+.hmenu button{justify-content:flex-start;text-align:left;width:100%;border-radius:12px;font-weight:500}
+.hmenu p{margin:4px 6px 2px;font-size:12.5px;line-height:1.45;color:var(--mute)}
 #ed.none,#ishelf.none{display:none}
 #pinked{--cw:var(--szin,460px)}
 #prest{--cw:var(--szre,280px)}
@@ -282,7 +289,7 @@ html{overflow-x:clip}
 <header class="band"><div class="wrap">
   <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2c3.6 4.7 6.5 8.4 6.5 12a6.5 6.5 0 0 1-13 0C5.5 10.4 8.4 6.7 12 2z"/></svg></span><div><h1>Inkventory</h1></div></div>
   <nav class="tabs" aria-label="Section"><button type="button" data-v="inks" aria-pressed="true">Inks</button><button type="button" data-v="pens" aria-pressed="false">Pens</button></nav>
-  <button id="new">+ New ink</button><button id="newpen" class="none">+ Add pen</button>
+  <div class="hact"><button id="new">+ New ink</button><button id="newpen" class="none">+ Add pen</button><div class="more hmore"><button type="button" class="dots" id="hmore" aria-expanded="false" aria-controls="hmenu" aria-label="Backup">⋯</button><div class="menu hmenu none" id="hmenu"><button type="button" id="bkdl">Download backup</button><button type="button" id="bkup">Restore from backup</button><p>Your inks, pens and photos in one file. Keep a copy somewhere safe in case this browser’s data gets cleared. Restoring adds to what’s here and never deletes anything.</p><input type="file" id="bkfile" accept=".json,application/json" class="vh"></div></div></div>
 </div></header>
 
 <div id="v-inks"><div class="stage"><main class="band ed wrap none" id="ed">
@@ -1198,6 +1205,23 @@ $('#twstay').onclick=()=>{twClose();$('#f-tag').focus()};
 $('#tagw').addEventListener('click',e=>{if(e.target.id==='tagw'){twClose()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&twNext){twClose();$('#f-tag').focus()}});
 {const ib=$('#iback').onclick,nw=$('#new').onclick;$('#iback').onclick=()=>tagGuard(ib);$('#new').onclick=()=>{if(view==='inks')tagGuard(nw);else nw()}}
+/* backup: everything in one JSON file, and back again (merged by id, so nothing is lost) */
+{const b=$('#hmore'),m=$('#hmenu'),set=o=>{m.classList.toggle('none',!o);b.setAttribute('aria-expanded',o)};b.onclick=e=>{e.stopPropagation();set(m.classList.contains('none'))};
+ document.addEventListener('click',e=>{if(!m.contains(e.target)&&e.target!==b)set(false)});document.addEventListener('keydown',e=>{if(e.key==='Escape')set(false)});
+ $('#bkdl').onclick=()=>{if(saveT)commit();if(psaveT)pcommit();
+  const data={app:'inkventory',version:1,exported:new Date().toISOString(),inks:inks.map(i=>({...clean(i),id:i.id})),pens:pens.map(p=>({...pclean(p),id:p.id}))};
+  const u=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='inkventory-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+  set(false);toast('Backup downloaded: '+inks.length+' ink'+(inks.length===1?'':'s')+' and '+pens.length+' pen'+(pens.length===1?'':'s')+'.')};
+ $('#bkup').onclick=()=>{set(false);$('#bkfile').click()};
+ $('#bkfile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  let d;try{d=JSON.parse(await f.text())}catch{toast('That file isn’t an Inkventory backup.');return}
+  const I=Array.isArray(d)?d:Array.isArray(d&&d.inks)?d.inks:null,P=d&&Array.isArray(d.pens)?d.pens:[];
+  if(!I){toast('That file isn’t an Inkventory backup.');return}
+  const sid=x=>String(x&&x.id||uid()).replace(/[^\w-]/g,'')||uid();let ni=0,np=0;
+  for(const x of I){if(!x||typeof x!=='object')continue;const v={...clean(x),id:sid(x)},k=inks.findIndex(i=>i.id===v.id);if(k>=0){Object.assign(inks[k],v);persist(inks[k])}else{inks.push(v);persist(v)}ni++}
+  for(const x of P){if(!x||typeof x!=='object')continue;const v={...pclean(x),id:sid(x)},k=pens.findIndex(p=>p.id===v.id);if(k>=0){Object.assign(pens[k],v);persistPen(pens[k])}else{pens.push(v);persistPen(v)}np++}
+  if(!cur)cur=inks[0]||null;fill();renderShelf();renderPens();
+  toast('Restored '+ni+' ink'+(ni===1?'':'s')+' and '+np+' pen'+(np===1?'':'s')+'.')})}
 /* photo from a link: works when the image's site lets other pages load it (most image hosts and shops do) */
 async function fileFromUrl(u){const res=await fetch(u,{mode:'cors',credentials:'omit'});if(!res.ok)throw 0;const b=await res.blob();if(!/^image\//.test(b.type))throw 1;return new File([b],'linked',{type:b.type})}
 const isImgUrl=t=>/^https?:\/\/\S+$/i.test(t);

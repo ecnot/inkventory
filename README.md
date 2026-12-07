@@ -28,7 +28,7 @@ Pick the ink by typing to search, and Inkventory keeps a history of what each pe
 
 ## Your data
 
-There are no accounts. Everything you add is saved in your own browser's local storage, so it stays on your device and only you see it. Clearing site data for this page, or switching browsers, starts you with an empty book.
+There are no accounts. Everything you add is saved in your own browser's local storage, so it stays on your device and only you see it. Clearing site data for this page, or switching browsers, starts you with an empty book, so use **⋯ → Download backup** now and then: it saves your inks, pens and photos to one file that **Restore from backup** brings back.
 
 ## Credits
 
