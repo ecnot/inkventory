@@ -673,7 +673,7 @@ $('#paper').addEventListener('pointermove',e=>{const b=$('#sw').getBoundingClien
 $('#reroll').onclick=()=>{if(!cur)return;cur.seed=Math.floor(Math.random()*99999);changed()};
 function select(ink,scroll){if(saveT)commit();if(ink!==cur)leaveInk();stopPick();cur=ink;iedit=true;fill();renderShelf();scrollTo(0,0);if(scroll&&innerWidth<860)$('#paper').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})}
 $('#new').onclick=()=>{const h=Math.random()*360,c=`hsl(${h} 55% 45%)`,cv=document.createElement('canvas').getContext('2d');cv.fillStyle=c;const base=cv.fillStyle;cv.fillStyle=`hsl(${(h+300)%360} 45% 28%)`;
- const ink={...clean({...DEF,tags:[],base,shade:cv.fillStyle,seed:Math.floor(Math.random()*99999)}),id:uid()};inks.unshift(ink);persist(ink);select(ink,true);const n=$('#f-name');n.focus();n.select()};
+ const ink={...clean({...DEF,tags:[],base,shade:cv.fillStyle,seed:Math.floor(Math.random()*99999)}),id:uid()};inks.unshift(ink);select(ink,true);freshInk={it:ink,s:snapOf(ink,clean),t:ink.updated};const n=$('#f-name');n.focus();n.select()};
 $('#dup').onclick=()=>{if(!cur)return;if(saveT)commit();const ink={...clean(cur),name:(cur.name+' (copy)').slice(0,120),id:uid()};inks.unshift(ink);persist(ink);select(ink,true)};
 $('#del').onclick=()=>{if(!cur)return;clearTimeout(saveT);saveT=null;const i=inks.indexOf(cur);lastDel=cur;inks.splice(i,1);removeInk(cur.id);
  cur=inks[Math.min(i,inks.length-1)]||null;iedit=false;fill();renderShelf();scrollTo(0,0);toast('Deleted “'+lastDel.name+'”',()=>{if(!lastDel)return;const ink=lastDel;lastDel=null;inks.unshift(ink);persist(ink);select(ink)})};
@@ -769,7 +769,9 @@ drop.addEventListener('drop',e=>{e.preventDefault();openCrop(e.dataTransfer.file
 let keepRef=true;try{keepRef=localStorage.getItem('inkventory.keepref')!=='0'}catch{}
 $('#keepref').checked=keepRef;$('#keepref').onchange=e=>{keepRef=e.target.checked;try{localStorage.setItem('inkventory.keepref',keepRef?'1':'0')}catch{}toast(keepRef?'Reference photos will be kept.':'Reference photos will be deleted when you finish editing an ink. Your colours stay.')};
 /* with "keep photos" off, the reference photo goes once you leave the ink: it is only there to match colours */
-function leaveInk(){if(keepRef||!cur||!cur.photo||!iedit)return;stopPick();cur.photo='';persist(cur)}
+const snapOf=(o,f)=>{const c={...f(o)};delete c.updated;delete c.id;return JSON.stringify(c)};let freshInk=null,freshPen=null;
+function dropFresh(){const f=freshInk;freshInk=null;if(!f||snapOf(f.it,clean)!==f.s)return false;const i=inks.indexOf(f.it);if(i<0)return false;inks.splice(i,1);if(mode!=='db'||f.it.updated!==f.t)removeInk(f.it.id);if(cur===f.it)cur=null;return true}
+function leaveInk(){if(dropFresh())return;if(keepRef||!cur||!cur.photo||!iedit)return;stopPick();cur.photo='';persist(cur)}
 $('#rmphoto').onclick=()=>{if(!cur)return;cur.photo='';stopPick();fill();changed()};
 /* paste a photo from the clipboard, anywhere outside a text field */
 document.addEventListener('paste',e=>{{const t=e.target,txt=e.clipboardData&&e.clipboardData.getData('text/plain');if(txt&&isImgUrl(txt.trim())&&!(t&&(t.tagName==='TEXTAREA'||t.tagName==='INPUT'))&&![...(e.clipboardData.items||[])].some(x=>x.kind==='file')){if(view==='pens'?pcur:cur){e.preventDefault();loadFromUrl(txt,view==='pens'?'p':'i')}return}}if(view==='pens'){const t=e.target;if(t&&(t.tagName==='TEXTAREA'||t.tagName==='INPUT'))return;const it=[...(e.clipboardData?e.clipboardData.items:[])].find(x=>x.kind==='file'&&/^image\//.test(x.type));if(it&&pcur){e.preventDefault();loadPenPhoto(it.getAsFile())}return}if(!cur)return;const t=e.target;if(t&&(t.tagName==='TEXTAREA'||(t.tagName==='INPUT'&&t.type==='text')))return;
@@ -940,9 +942,10 @@ function pfill(){const ed=pedit&&!!pcur;$('#ped').classList.toggle('none',!ed);$
  const h=pcur.hist.slice().reverse();$('#phist').innerHTML=h.length?`<b>Previously</b><ul>${h.slice(0,5).map(x=>`<li><span>${esc(x.name)}</span><small>${[fmtD(x.from),fmtD(x.to)].filter(Boolean).join(' – ')}</small></li>`).join('')}</ul>`:''}
 function renderPens(){if(view!=='pens')return;pfill();if(pedit&&pcur)renderBig();else{$('#pbig').innerHTML='';renderPenGrid()}}
 function inPens(){const el=$('#inpens');if(!cur){el.textContent='';return}const ps=pens.filter(p=>p.ink===cur.id);el.textContent=ps.length?'Inked in: '+ps.map(p=>p.name).join(', '):'';el.classList.toggle('none',!ps.length)}
-function pselect(p){if(psaveT)pcommit();pcur=p;pedit=true;renderPens();scrollTo(0,0)}
-function plistView(){if(psaveT)pcommit();pedit=false;renderPens();scrollTo(0,0)}
-function setView(v){if(v===view)return;if(saveT)commit();if(view==='inks')leaveInk();if(psaveT)pcommit();view=v;
+function dropFreshPen(){const f=freshPen;freshPen=null;if(!f||snapOf(f.it,pclean)!==f.s)return false;const i=pens.indexOf(f.it);if(i<0)return false;pens.splice(i,1);if(pmode!=='db'||f.it.updated!==f.t)removePen(f.it.id);if(pcur===f.it)pcur=null;return true}
+function pselect(p){if(psaveT)pcommit();if(p!==pcur)dropFreshPen();pcur=p;pedit=true;renderPens();scrollTo(0,0)}
+function plistView(){if(psaveT)pcommit();dropFreshPen();pedit=false;renderPens();scrollTo(0,0)}
+function setView(v){if(v===view)return;if(saveT)commit();if(view==='inks')leaveInk();if(psaveT)pcommit();if(view==='pens')dropFreshPen();view=v;
  for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-pressed',b.dataset.v===v);
  $('#v-inks').classList.toggle('none',v!=='inks');$('#v-pens').classList.toggle('none',v!=='pens');$('#new').classList.toggle('none',v!=='inks');$('#newpen').classList.toggle('none',v!=='pens');
  if(v==='pens'){pedit=false;renderPens()}else{iedit=false;stopPick();fill();renderShelf()}scrollTo(0,0)}
@@ -1030,7 +1033,7 @@ $('#iback').onclick=()=>{if(saveT)commit();leaveInk();stopPick();iedit=false;fil
  const ap=()=>{document.documentElement.style.setProperty('--szin',v.in+'px');document.documentElement.style.setProperty('--szre',v.re+'px');$('#sz-in').value=v.in;$('#sz-re').value=v.re};ap();
  for(const [k,id] of [['in','#sz-in'],['re','#sz-re']])$(id).addEventListener('input',e=>{v[k]=+e.target.value;ap();try{localStorage.setItem(SZ,JSON.stringify(v))}catch{}});
  $('#sz-in').addEventListener('change',renderPenGrid)}
-$('#newpen').onclick=()=>{const p={...pclean({name:'New pen'}),id:uid()};pens.unshift(p);persistPen(p);pselect(p);const n=$('#p-name');n.focus();n.select()};
+$('#newpen').onclick=()=>{const p={...pclean({name:'New pen'}),id:uid()};pens.unshift(p);pselect(p);freshPen={it:p,s:snapOf(p,pclean),t:p.updated};const n=$('#p-name');n.focus();n.select()};
 $('#pdel').onclick=()=>{if(!pcur)return;clearTimeout(psaveT);psaveT=null;const i=pens.indexOf(pcur);lastPen=pcur;pens.splice(i,1);removePen(lastPen.id);pcur=pens[Math.min(i,pens.length-1)]||null;pedit=false;renderPens();inPens();scrollTo(0,0);
  toast('Deleted “'+lastPen.name+'”',()=>{if(!lastPen)return;const p=lastPen;lastPen=null;pens.unshift(p);persistPen(p);pselect(p);inPens()})};
 for(const g of ['#pinked','#prest'])$(g).addEventListener('click',e=>{const b=e.target.closest('.pitem');if(!b)return;const p=pens.find(x=>x.id===b.dataset.id);if(p)pselect(p)});
