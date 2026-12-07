@@ -16,9 +16,9 @@ Start from a photo of a real swatch, uploaded or from a link: the app matches it
 
 ## Pens
 
-Add your pens with a photo, uploaded or from a link. The pen is cut out of a plain background and laid at the same angle across the swatch of the ink it's filled with, nib resting in the ink. Pens photographed with the cap on work too. Resting pens lie flat on their own card.
+Add your pens with a photo, uploaded or from a link. The pen is cut out with an AI model that runs right in your browser, so the photo never leaves your device (about 176 MB, downloaded once), and laid at the same angle across the swatch of the ink it's filled with, nib resting in the ink. Pens photographed with the cap on work too. Resting pens lie flat on their own card.
 
-Photo on a busy background? Hit **✦ AI cut-out** to remove the background with an AI model that runs right in your browser, so the photo never leaves your device (about 176 MB, downloaded once).
+Pen and cap side by side, or other clutter in the shot? **Crop photo** narrows it down to the pen. On a plain background, **Quick cut-out** skips the AI.
 
 Pick the ink by typing to search, and Inkventory keeps a history of what each pen has held. Use the ⋯ menu to resize the cards.
 

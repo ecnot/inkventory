@@ -343,11 +343,11 @@ html{overflow-x:clip}
       <label class="f">Nib<input type="text" id="p-nib" data-p="nib" placeholder="e.g. Steel · Medium"></label>
     </div>
     <div class="photo" id="pdrop">
-      <div><b>Pen photo</b><small>Upload, paste, drop or link a photo on a plain background. The pen is cut out and laid at the same angle as your other pens.</small></div>
+      <div><b>Pen photo</b><small>Upload, paste, drop or link a photo. The pen is cut out with AI, right in your browser, and laid at the same angle as your other pens. The first time, the AI model downloads once (about 176 MB).</small></div>
       <div class="pbtns"><label class="btnl" for="pfile">Upload photo</label><button type="button" class="linkb" data-url="p">From a link</button></div><input type="file" id="pfile" accept="image/*" class="vh">
       <div class="urlrow none" data-row="p"><input type="url" placeholder="Paste an image link, https://…" aria-label="Image link"><button type="button">Load</button></div>
     </div>
-    <div class="acts pph" id="pphoto"><button type="button" id="pflip">Flip pen</button><button type="button" id="pai" title="Uses an AI model that runs in your browser, so your photo stays on your device. The first time, it downloads about 176 MB.">✦ AI cut-out</button><label class="chk"><input type="checkbox" id="p-capped">Cap on, no nib in the photo</label></div>
+    <div class="acts pph" id="pphoto"><button type="button" id="pflip">Flip pen</button><button type="button" id="pcrop">Crop photo</button><button type="button" id="pai" title="Pen photos are cut out with an AI model that runs in your browser. This uses the older, faster method instead, which works on plain backgrounds.">Quick cut-out</button><label class="chk"><input type="checkbox" id="p-capped">Cap on, no nib in the photo</label></div>
     <div class="f combo"><label for="p-ink">Filled with</label>
       <div class="cbox"><span class="cdot" id="p-dot" aria-hidden="true"></span><input type="text" id="p-ink" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="p-list" placeholder="Type to search your inks" autocomplete="off"></div>
       <ul class="clist none" id="p-list" role="listbox" aria-label="Inks"></ul></div>
@@ -365,7 +365,7 @@ html{overflow-x:clip}
 </div>
 <div id="crop" class="modal none" role="dialog" aria-modal="true" aria-labelledby="ct"><div class="mbox">
   <h3 id="ct">Narrow it down to the ink</h3>
-  <p>The whole photo is used to start. Drag a box around the ink to narrow it down. Leave a little paper inside the box so the app can tell ink from paper. Keep the desk and any pen out.</p>
+  <p id="chint">The whole photo is used to start. Drag a box around the ink to narrow it down. Leave a little paper inside the box so the app can tell ink from paper. Keep the desk and any pen out.</p>
   <canvas id="ccv" aria-label="Your photo. Drag to select the swatch."></canvas>
   <p id="cmsg" class="err" role="alert"></p>
   <div class="acts"><button type="button" class="pri" id="cok">Match colours</button><button type="button" id="ccancel">Cancel</button></div>
@@ -740,7 +740,9 @@ function analyze(img,rc){
 let cimg=null,cr=null,cs=1,cdrag=null;
 const ccv=$('#ccv');
 function drawCrop(){const g=ccv.getContext('2d'),{x,y,w,h}=cr;g.drawImage(cimg,0,0,ccv.width,ccv.height);g.fillStyle='rgba(0,0,0,.5)';g.beginPath();g.rect(0,0,ccv.width,ccv.height);g.rect(x,y,w,h);g.fill('evenodd');g.strokeStyle='#fff';g.lineWidth=2;g.setLineDash([6,4]);g.strokeRect(x,y,w,h);g.setLineDash([])}
-function openCrop(file){
+let cmode='ink',cpen=null;
+function openCrop(file,mode){cmode=mode==='pen'?'pen':'ink';cpen=cmode==='pen'?pcur:null;
+ $('#ct').textContent=cmode==='pen'?'Crop to the pen':'Narrow it down to the ink';$('#chint').textContent=cmode==='pen'?'Drag a box around the one pen you want. Leave the cap, other pens and clutter outside the box.':'The whole photo is used to start. Drag a box around the ink to narrow it down. Leave a little paper inside the box so the app can tell ink from paper. Keep the desk and any pen out.';$('#cok').textContent=cmode==='pen'?'Use this part':'Match colours';
  if(!file||!/^image\//.test(file.type)){toast('That file isn’t an image.');return}
  const url=URL.createObjectURL(file),im=new Image();
  im.onload=()=>{cimg=im;const W0=im.naturalWidth,H0=im.naturalHeight;cs=Math.min((Math.min(860,innerWidth-72))/W0,(innerHeight*.6)/H0,1);ccv.width=Math.max(1,Math.round(W0*cs));ccv.height=Math.max(1,Math.round(H0*cs));
@@ -753,7 +755,9 @@ ccv.addEventListener('pointerup',()=>{if(cdrag&&(cr.w<12||cr.h<12)){cr=cdrag.pre
 const closeCrop=()=>{$('#crop').classList.add('none');$('#file').value=''};
 $('#ccancel').onclick=closeCrop;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#crop').classList.contains('none'))closeCrop()});
-$('#cok').onclick=()=>{if(!cur||!cimg)return;const res=analyze(cimg,{x:cr.x/cs,y:cr.y/cs,w:Math.max(1,cr.w/cs),h:Math.max(1,cr.h/cs)});
+$('#cok').onclick=()=>{if(cmode==='pen'){if(!cimg||!cpen)return;const p=cpen,sx=cr.x/cs,sy=cr.y/cs,sw=Math.max(1,cr.w/cs),sh=Math.max(1,cr.h/cs),c=document.createElement('canvas');c.width=Math.round(sw);c.height=Math.round(sh);c.getContext('2d').drawImage(cimg,sx,sy,sw,sh,0,0,c.width,c.height);closeCrop();
+  c.toBlob(b=>{const f=new File([b],'cropped.png',{type:'image/png'});lastPenFile.set(p.id,f);if(!quickUsed.has(p.id))runAI(p,f);else if(p===pcur)loadPenPhoto(f,'quick')},'image/png');return}
+ if(!cur||!cimg)return;const res=analyze(cimg,{x:cr.x/cs,y:cr.y/cs,w:Math.max(1,cr.w/cs),h:Math.max(1,cr.h/cs)});
  if(res.err){$('#cmsg').textContent=res.err;return}
  closeCrop();const prev={...cur};Object.assign(cur,res);fill();changed();
  toast('Matched your photo. Fine-tune with the sliders.',()=>{Object.assign(cur,prev);fill();changed()})};
@@ -986,7 +990,7 @@ async function processPen(file){
 function encode(cv){let u=cv.toDataURL('image/webp',.88);if(!u.startsWith('data:image/webp'))u=cv.toDataURL('image/png');
  if(u.length>400000){const t=document.createElement('canvas');t.width=Math.round(cv.width*.72);t.height=Math.round(cv.height*.72);t.getContext('2d').drawImage(cv,0,0,t.width,t.height);return encode(t)}return u}
 async function flipPhoto(src){const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d');x.translate(c.width,c.height);x.rotate(Math.PI);x.drawImage(img,0,0);return encode(c)}
-function loadPenPhoto(file,viaAI){if(!file||!pcur||!/^image\//.test(file.type))return;const p=pcur;if(!viaAI)lastPenFile.set(p.id,file);if(aiNext&&!viaAI){aiNext=false;runAI(p,file);return}setSt('Cutting out your pen…');
+function loadPenPhoto(file,how){if(!file||!pcur||!/^image\//.test(file.type))return;const p=pcur;if(!how){lastPenFile.set(p.id,file);if(cropNext){cropNext=false;openCrop(file,'pen');return}if(quickNext){quickNext=false;quickUsed.add(p.id)}else{quickUsed.delete(p.id);runAI(p,file);return}}setSt('Cutting out your pen…');
  processPen(file).then(r=>{p.photo=r.photo;p.capped=r.capped;persistPen(p);setSt();if(p===pcur){pfill();renderBig()}renderPenGrid();toast(r.capped?'Pen cut out. Looks like the cap is on: it will lie across the swatch.':'Pen cut out. The nib will rest in the ink.')})
   .catch(()=>{setSt();toast('Couldn’t find a pen in that photo. Try one on a plain, light background.')})}
 
@@ -1015,7 +1019,7 @@ $('#p-date').addEventListener('change',e=>{if(!pcur||!isD(e.target.value))return
 $('#p-capped').addEventListener('change',e=>{if(!pcur)return;pcur.capped=e.target.checked;persistPen(pcur);renderBig();renderPenGrid()});
 $('#pflip').onclick=()=>{if(!pcur||!pcur.photo)return;const p=pcur;flipPhoto(p.photo).then(u=>{p.photo=u;persistPen(p);if(p===pcur)renderBig();renderPenGrid()}).catch(()=>{})};
 $('#pclean').onclick=()=>setPenInk('');
-$('#pfile').addEventListener('change',e=>{loadPenPhoto(e.target.files[0]);e.target.value=''});$('#pfile').addEventListener('cancel',()=>{aiNext=false});
+$('#pfile').addEventListener('change',e=>{loadPenPhoto(e.target.files[0]);e.target.value=''});$('#pfile').addEventListener('cancel',()=>{quickNext=false;cropNext=false});
 {const d=$('#pdrop');d.addEventListener('dragover',e=>{e.preventDefault();d.classList.add('over')});d.addEventListener('dragleave',()=>d.classList.remove('over'));d.addEventListener('drop',e=>{e.preventDefault();d.classList.remove('over');loadPenPhoto(e.dataTransfer.files[0])})}
 $('#pback').onclick=plistView;
 {const b=$('#pmore'),m=$('#pmenu'),set=o=>{m.classList.toggle('none',!o);b.setAttribute('aria-expanded',o)};b.onclick=e=>{e.stopPropagation();set(m.classList.contains('none'))};
@@ -1057,7 +1061,7 @@ if(document.fonts)Promise.all([document.fonts.load('40px "Patrick Hand"'),docume
 
 /* AI cut-out: an MIT-licensed background-removal model (BiRefNet lite) that runs in the browser, so photos never leave the device.
    Loaded on first use only; the browser caches it afterwards. The transparent result goes through the usual pen pipeline. */
-const lastPenFile=new Map();let aiNext=false,AI=null;
+const lastPenFile=new Map(),quickUsed=new Set();let quickNext=false,cropNext=false,AI=null;
 const AI_MODEL='https://huggingface.co/BritishWerewolf/U-2-Net/resolve/main/onnx/model.onnx',ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
 const AI_CODE=`let ort,S=null,dev='',bytes=null;
 /* U-2-Net (Apache-2.0), prepared the way rembg does it: stretch to 320x320, scale by the brightest value, ImageNet mean/std; min-max the first output */
@@ -1098,11 +1102,12 @@ async function aiCut(file){const bmp=await createImageBitmap(file),k=Math.min(1,
  const d=await new Promise((res,rej)=>{const id=++aiSeq,msg={id,blob,W,H,cpu:aiCPU};aiJobs.set(id,{res,rej,msg});aiSend(msg)});
  const im=x.getImageData(0,0,W,H),D=im.data,M=d.mask;for(let i=0;i<W*H;i++)D[i*4+3]=M[i];x.putImageData(im,0,0);
  const out=await new Promise(res=>c.toBlob(res,'image/png'));return new File([out],'cutout.png',{type:'image/png'})}
-async function runAI(p,file){const b=$('#pai');b.disabled=true;b.textContent='✦ Working…';
- try{const f=await aiCut(file);if(p===pcur)loadPenPhoto(f,true);else{const r=await processPen(f);p.photo=r.photo;p.capped=r.capped;persistPen(p);renderPenGrid()}}
- catch(e){console.error(e);const why=String(e&&e.message||e||'').replace(/\s+/g,' ').slice(0,90);toast('The AI cut-out couldn’t run here'+(why?` (${why})`:'')+'. Try the GitHub version in Chrome or Edge, or a photo on a plain background.')}
- finally{b.disabled=false;b.textContent='✦ AI cut-out'}}
-$('#pai').onclick=()=>{if(!pcur)return;const f=lastPenFile.get(pcur.id);if(f)runAI(pcur,f);else{aiNext=true;toast('Choose the original photo and it will be cut out with AI.');$('#pfile').click()}};
+async function runAI(p,file){const b=$('#pai');b.disabled=true;b.textContent='Cutting out…';setSt('Cutting out your pen…');
+ try{const f=await aiCut(file);if(p===pcur)loadPenPhoto(f,'ai');else{const r=await processPen(f);p.photo=r.photo;p.capped=r.capped;persistPen(p);renderPenGrid()}}
+ catch(e){console.error(e);if(p===pcur){quickUsed.add(p.id);loadPenPhoto(file,'quick');setTimeout(()=>toast('The AI cut-out couldn’t run here, so the quick cut-out was used. It works best on a plain background.'),2600)}}
+ finally{b.disabled=false;b.textContent='Quick cut-out'}}
+$('#pcrop').onclick=()=>{if(!pcur)return;const f=lastPenFile.get(pcur.id);if(f)openCrop(f,'pen');else{cropNext=true;toast('Choose the original photo to crop it.');$('#pfile').click()}};
+$('#pai').onclick=()=>{if(!pcur)return;const f=lastPenFile.get(pcur.id);if(f){quickUsed.add(pcur.id);loadPenPhoto(f,'quick')}else{quickNext=true;toast('Choose the original photo for a quick cut-out.');$('#pfile').click()}};
 
 /* photo from a link: works when the image's site lets other pages load it (most image hosts and shops do) */
 async function fileFromUrl(u){const res=await fetch(u,{mode:'cors',credentials:'omit'});if(!res.ok)throw 0;const b=await res.blob();if(!/^image\//.test(b.type))throw 1;return new File([b],'linked',{type:b.type})}
