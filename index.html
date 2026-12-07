@@ -222,6 +222,7 @@ input[type=date]:disabled{opacity:.5}
 .inpens{margin:6px 0 0;font-size:13px;color:var(--mute)}
 #pdrop.over{border-color:var(--acc)}
 .pbar{grid-column:1/-1;margin:-12px 0 8px}
+#ed .pbar{display:flex;justify-content:space-between;gap:10px}
 .phead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 #plist{padding-top:clamp(28px,4vw,48px)}
 #ped.none,#plist.none,#prhead.none{display:none}
@@ -293,7 +294,7 @@ html{overflow-x:clip}
 </div></header>
 
 <div id="v-inks"><div class="stage"><main class="band ed wrap none" id="ed">
-  <div class="pbar"><button type="button" id="iback">← All inks</button></div>
+  <div class="pbar"><button type="button" id="iback">← All inks</button><button type="button" id="cardx">Export card</button></div>
   <div class="paper" id="paper">
     <canvas id="wr" width="880" height="160" aria-hidden="true"></canvas>
     <canvas id="sw" width="880" height="340" role="img" aria-label="Generated swatch of the selected ink"></canvas>
@@ -1205,6 +1206,28 @@ $('#twstay').onclick=()=>{twClose();$('#f-tag').focus()};
 $('#tagw').addEventListener('click',e=>{if(e.target.id==='tagw'){twClose()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&twNext){twClose();$('#f-tag').focus()}});
 {const ib=$('#iback').onclick,nw=$('#new').onclick;$('#iback').onclick=()=>tagGuard(ib);$('#new').onclick=()=>{if(view==='inks')tagGuard(nw);else nw()}}
+/* hand the viewer a file: through Claude's save prompt inside Claude, a plain download elsewhere */
+function saveFile(name,blob){
+ if(window.claude&&claude.use)return claude.use('downloads').then(dl=>{if(!dl)throw 0;return dl.save({filename:name,data:blob})});
+ const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return Promise.resolve()}
+/* swatch card: the title and swatch on textured paper, as a PNG to share */
+async function cardPng(ink){
+ const W=1760,TH=320,SH=680,pad=72,foot=64,H=pad+TH+SH+foot+pad*.6,c=document.createElement('canvas');c.width=W+pad*2;c.height=H;const g=c.getContext('2d');
+ const rr=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
+ rr(0,0,c.width,H,56);g.save();g.clip();g.fillStyle='#fafaf6';g.fillRect(0,0,c.width,H);
+ const pv=getComputedStyle(document.documentElement).getPropertyValue('--paper').trim().match(/url\(["']?(.*?)["']?\)$/);
+ if(pv){const im=new Image();im.src=pv[1];await im.decode().catch(()=>{});if(im.naturalWidth){const pt=g.createPattern(im,'repeat');pt.setTransform(new DOMMatrix().scale(512/im.naturalWidth));g.fillStyle=pt;g.fillRect(0,0,c.width,H)}}
+ const L=[.3,-.4],t=document.createElement('canvas');t.width=W;t.height=TH;paint(t.getContext('2d'),fields(ink.seed,W,TH,'text',[(ink.brand||' ').toUpperCase(),ink.name||'Untitled ink']),ink,L);g.drawImage(t,pad,pad*.7);
+ const sv=document.createElement('canvas');sv.width=W;sv.height=SH;
+ if(ink.shape==='scallop'){const T=tplFields(ink.seed,W,SH);if(T)paintTpl(sv.getContext('2d'),T,ink,L)}else paint(sv.getContext('2d'),fields(ink.seed,W,SH,'swatch',ink.shape),ink,L);
+ g.drawImage(sv,pad,pad*.7+TH);
+ await document.fonts.load('600 30px Poppins').catch(()=>{});
+ g.font='600 30px Poppins,sans-serif';g.fillStyle='rgba(40,36,44,.5)';g.textBaseline='alphabetic';g.textAlign='right';g.fillText('Inkventory',c.width-pad,H-pad*.6);
+ const tags=ink.tags.slice(0,6).join('  ·  ');if(tags){g.textAlign='left';g.font='500 30px Poppins,sans-serif';g.fillText(tags,pad,H-pad*.6)}
+ g.restore();return new Promise(res=>c.toBlob(res,'image/png'))}
+$('#cardx').onclick=async()=>{if(!cur)return;const b=$('#cardx');b.disabled=true;b.textContent='Making card…';
+ try{const ink=cur,png=await cardPng(ink),nm=((ink.brand?ink.brand+' ':'')+(ink.name||'ink')).replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-').toLowerCase()||'ink';
+  await saveFile(nm+'.png',png);toast('Card saved.')}catch{toast('The card wasn’t saved.')}finally{b.disabled=false;b.textContent='Export card'}};
 /* backup: everything in one JSON file, and back again (merged by id, so nothing is lost) */
 {const b=$('#hmore'),m=$('#hmenu'),set=o=>{m.classList.toggle('none',!o);b.setAttribute('aria-expanded',o)};b.onclick=e=>{e.stopPropagation();set(m.classList.contains('none'))};
  document.addEventListener('click',e=>{if(!m.contains(e.target)&&e.target!==b)set(false)});document.addEventListener('keydown',e=>{if(e.key==='Escape')set(false)});
@@ -1212,9 +1235,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&twNext){twClose();$
   const data={app:'inkventory',version:1,exported:new Date().toISOString(),inks:inks.map(i=>({...clean(i),id:i.id})),pens:pens.map(p=>({...pclean(p),id:p.id}))};
   const name='inkventory-backup-'+new Date().toISOString().slice(0,10)+'.json',json=JSON.stringify(data);set(false);
   const ok=()=>toast('Backup downloaded: '+inks.length+' ink'+(inks.length===1?'':'s')+' and '+pens.length+' pen'+(pens.length===1?'':'s')+'.');
-  if(window.claude&&claude.use){claude.use('downloads').then(dl=>{if(!dl)throw 0;return dl.save({filename:name,data:json})}).then(ok,()=>toast('The backup wasn’t saved.'));return}
-  const u=URL.createObjectURL(new Blob([json],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
-  ok()};
+  saveFile(name,new Blob([json],{type:'application/json'})).then(ok,()=>toast('The backup wasn’t saved.'))};
  $('#bkup').onclick=()=>{set(false);$('#bkfile').click()};
  $('#bkfile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   let d;try{d=JSON.parse(await f.text())}catch{toast('That file isn’t an Inkventory backup.');return}
