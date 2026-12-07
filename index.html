@@ -111,7 +111,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .card{transform:translateY(-2px);box-shadow:0 2px 4px rgba(30,15,40,.06),0 12px 24px -14px rgba(30,15,40,.4);transition:transform .3s,box-shadow .3s}
 .card:hover,.card.tilt{transform:translate(var(--tx,0px),calc(var(--ty,0px) - 8px)) rotate(var(--rz,0deg));box-shadow:0 4px 8px rgba(30,15,40,.08),0 26px 36px -18px rgba(30,15,40,.5);z-index:1;position:relative}
 .card.tilt{transition:transform .08s linear,box-shadow .3s}
-.card .nm{display:block;font:600 16px/1.25 Poppins,sans-serif;margin-top:6px}
+.card .nm{display:block;font:700 16px/1.25 Poppins,sans-serif;margin-top:6px}
 .card .br{display:block;font-size:13px;color:#5f5d66}
 .card .tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .card .tg span{font-size:12px;padding:1px 7px;border-radius:9px;background:#ebe9e2;color:#3d3b42}
@@ -257,7 +257,7 @@ html{overflow-x:clip}
     <canvas id="wr" width="880" height="160" aria-hidden="true"></canvas>
     <canvas id="sw" width="880" height="340" role="img" aria-label="Generated swatch of the selected ink"></canvas>
     <p class="hint">Move over the swatch to tilt the light: sheen and shimmer catch it.</p>
-    <figure class="ref none" id="ref"><img id="refimg" alt="Your photo of the real swatch"><figcaption><span>Your photo, for comparison</span><button type="button" id="rmphoto">Remove photo</button><label class="chk keepref"><input type="checkbox" id="keepref">Keep photos after I close an ink</label></figcaption></figure>
+    <figure class="ref none" id="ref"><img id="refimg" alt="Your photo of the real swatch"><figcaption><span>Your photo, for comparison</span><button type="button" id="rmphoto">Remove photo</button><label class="chk keepref"><input type="checkbox" id="keepref">Keep photos when I finish editing</label></figcaption></figure>
   </div>
   <form class="panel" id="panel" autocomplete="off">
     <div class="two">
@@ -739,7 +739,7 @@ const drop=$('#drop');
 ['dragleave','drop'].forEach(t=>drop.addEventListener(t,()=>drop.classList.remove('over')));
 drop.addEventListener('drop',e=>{e.preventDefault();openCrop(e.dataTransfer.files[0])});
 let keepRef=true;try{keepRef=localStorage.getItem('inkventory.keepref')!=='0'}catch{}
-$('#keepref').checked=keepRef;$('#keepref').onchange=e=>{keepRef=e.target.checked;try{localStorage.setItem('inkventory.keepref',keepRef?'1':'0')}catch{}toast(keepRef?'Reference photos will be kept.':'Reference photos will be deleted when you close an ink. Your colours stay.')};
+$('#keepref').checked=keepRef;$('#keepref').onchange=e=>{keepRef=e.target.checked;try{localStorage.setItem('inkventory.keepref',keepRef?'1':'0')}catch{}toast(keepRef?'Reference photos will be kept.':'Reference photos will be deleted when you finish editing an ink. Your colours stay.')};
 /* with "keep photos" off, the reference photo goes once you leave the ink: it is only there to match colours */
 function leaveInk(){if(keepRef||!cur||!cur.photo||!iedit)return;stopPick();cur.photo='';persist(cur)}
 $('#rmphoto').onclick=()=>{if(!cur)return;cur.photo='';stopPick();fill();changed()};
