@@ -347,7 +347,7 @@ html{overflow-x:clip}
       <div class="pbtns"><label class="btnl" for="pfile">Upload photo</label><button type="button" class="linkb" data-url="p">From a link</button></div><input type="file" id="pfile" accept="image/*" class="vh">
       <div class="urlrow none" data-row="p"><input type="url" placeholder="Paste an image link, https://…" aria-label="Image link"><button type="button">Load</button></div>
     </div>
-    <div class="acts pph" id="pphoto"><button type="button" id="pflip">Flip pen</button><button type="button" id="pai" title="Uses an AI model that runs in your browser, so your photo stays on your device. The first time, it downloads about 45 MB.">✦ AI cut-out</button><label class="chk"><input type="checkbox" id="p-capped">Cap on, no nib in the photo</label></div>
+    <div class="acts pph" id="pphoto"><button type="button" id="pflip">Flip pen</button><button type="button" id="pai" title="Uses an AI model that runs in your browser, so your photo stays on your device. The first time, it downloads about 176 MB.">✦ AI cut-out</button><label class="chk"><input type="checkbox" id="p-capped">Cap on, no nib in the photo</label></div>
     <div class="f combo"><label for="p-ink">Filled with</label>
       <div class="cbox"><span class="cdot" id="p-dot" aria-hidden="true"></span><input type="text" id="p-ink" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="p-list" placeholder="Type to search your inks" autocomplete="off"></div>
       <ul class="clist none" id="p-list" role="listbox" aria-label="Inks"></ul></div>
@@ -945,20 +945,14 @@ function setView(v){if(v===view)return;if(saveT)commit();if(view==='inks')leaveI
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)setView(b.dataset.v)});
 
 /* cut the pen out of a plain background, straighten it to the shared angle with the cap up, nib down */
-/* cut-outs of clear pens come back half see-through; fill the pen's whole outline so clear plastic reads as clear plastic, not a ghost */
-function solidify(A,W,H){const N=W*H,m=new Uint8Array(N);for(let i=0;i<N;i++)m[i]=A[i]>.1?1:0;
- const out=new Uint8Array(N),st=[];const push=i=>{if(!m[i]&&!out[i]){out[i]=1;st.push(i)}};
- for(let x=0;x<W;x++){push(x);push((H-1)*W+x)}for(let y=0;y<H;y++){push(y*W);push(y*W+W-1)}
- while(st.length){const i=st.pop(),x=i%W;if(x>0)push(i-1);if(x<W-1)push(i+1);if(i>=W)push(i-W);if(i<N-W)push(i+W)}
- let f=new Uint8Array(N);for(let i=0;i<N;i++)f[i]=out[i]?0:1;
- for(let it=0;it<2;it++){const g=new Uint8Array(N);for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;g[i]=f[i]&f[i-1]&f[i+1]&f[i-W]&f[i+W]}f=g}
- for(let i=0;i<N;i++)if(!out[i])A[i]=f[i]?1:Math.max(A[i],Math.min(1,A[i]*2.5))}
+/* cut-outs of clear pens come back half see-through: firm up anything faint that is part of the pen, but leave real gaps (like a clip) open */
+function solidify(A,W,H){for(let i=0;i<W*H;i++){const a=A[i];A[i]=a<.04?0:a>.45?1:(a-.04)/.41}}
 async function processPen(file){
  const url=URL.createObjectURL(file);let img;try{img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url})}finally{URL.revokeObjectURL(url)}
  const s=Math.min(1,1100/Math.max(img.naturalWidth,img.naturalHeight)),W=Math.round(img.naturalWidth*s),H=Math.round(img.naturalHeight*s),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,W,H);
  const im=x.getImageData(0,0,W,H),D=im.data,N=W*H,A=new Float32Array(N);
  let tr=0,bn=0;const bord=[];for(let i=0;i<W;i++)bord.push(i,(H-1)*W+i);for(let j=0;j<H;j++)bord.push(j*W,j*W+W-1);for(const i of bord){bn++;if(D[i*4+3]<200)tr++}
- if(tr/bn>.5){for(let i=0;i<N;i++)A[i]=D[i*4+3]/255;solidify(A,W,H)}else{
+ let Araw=null;if(tr/bn>.5){for(let i=0;i<N;i++)A[i]=D[i*4+3]/255;Araw=A.slice();solidify(A,W,H)}else{
   const ch=k=>bord.map(i=>D[i*4+k]).sort((a,b)=>a-b)[bord.length>>1],bg=[ch(0),ch(1),ch(2)],T=30;
   const dist=new Float32Array(N);for(let i=0;i<N;i++)dist[i]=Math.max(Math.abs(D[i*4]-bg[0]),Math.abs(D[i*4+1]-bg[1]),Math.abs(D[i*4+2]-bg[2]));
   const B=new Uint8Array(N),st=[];for(const i of bord)if(dist[i]<T&&!B[i]){B[i]=1;st.push(i)}
@@ -967,15 +961,15 @@ async function processPen(file){
   const A2=A.slice();for(let j=1;j<H-1;j++)for(let i=1;i<W-1;i++){const k=j*W+i;if(B[k]!==B[k-1]||B[k]!==B[k+1]||B[k]!==B[k-W]||B[k]!==B[k+W])A2[k]=(A[k-1]+A[k+1]+A[k-W]+A[k+W]+A[k]*2)/6}A.set(A2)}
  /* keep the largest piece */
  const L=new Int32Array(N).fill(-1);let bestN=0,bestL=-1,lab=0;
- for(let i=0;i<N;i++)if(A[i]>.5&&L[i]<0){let n=0;const st=[i];L[i]=lab;while(st.length){const k=st.pop();n++;const px=k%W;for(const m of [px>0?k-1:-1,px<W-1?k+1:-1,k-W,k+W])if(m>=0&&m<N&&L[m]<0&&A[m]>.5){L[m]=lab;st.push(m)}}if(n>bestN){bestN=n;bestL=lab}lab++}
+ const thr=Araw?.2:.5;for(let i=0;i<N;i++)if(A[i]>thr&&L[i]<0){let n=0;const st=[i];L[i]=lab;while(st.length){const k=st.pop();n++;const px=k%W;for(const m of [px>0?k-1:-1,px<W-1?k+1:-1,k-W,k+W])if(m>=0&&m<N&&L[m]<0&&A[m]>thr){L[m]=lab;st.push(m)}}if(n>bestN){bestN=n;bestL=lab}lab++}
  if(bestN<400)throw new Error('nopen');
- for(let i=0;i<N;i++)if(L[i]!==bestL&&A[i]>.5)A[i]=0;
+ for(let i=0;i<N;i++)if(L[i]!==bestL&&A[i]>0){if(A[i]>thr){A[i]=0;continue}const px=i%W;if(!((px>0&&L[i-1]===bestL)||(px<W-1&&L[i+1]===bestL)||(i>=W&&L[i-W]===bestL)||(i<N-W&&L[i+W]===bestL)))A[i]=0}
  let mx=0,my=0,n=0;for(let i=0;i<N;i++)if(L[i]===bestL){mx+=i%W;my+=(i/W)|0;n++}mx/=n;my/=n;
  let sxx=0,syy=0,sxy=0;for(let i=0;i<N;i++)if(L[i]===bestL){const dx=i%W-mx,dy=((i/W)|0)-my;sxx+=dx*dx;syy+=dy*dy;sxy+=dx*dy}
  const th=.5*Math.atan2(2*sxy,sxx-syy),ax=[Math.cos(th),Math.sin(th)],pr=[-ax[1],ax[0]];
  const NB=40;let t0=1e9,t1=-1e9;for(let i=0;i<N;i++)if(L[i]===bestL){const t=(i%W-mx)*ax[0]+(((i/W)|0)-my)*ax[1];if(t<t0)t0=t;if(t>t1)t1=t}
  const lo=new Float32Array(NB).fill(1e9),hi=new Float32Array(NB).fill(-1e9);
- for(let i=0;i<N;i++)if(L[i]===bestL){const dx=i%W-mx,dy=((i/W)|0)-my,b=Math.min(NB-1,Math.floor((dx*ax[0]+dy*ax[1]-t0)/(t1-t0+1e-6)*NB)),q=dx*pr[0]+dy*pr[1];if(q<lo[b])lo[b]=q;if(q>hi[b])hi[b]=q}
+ for(let i=0;i<N;i++)if(L[i]===bestL&&(!Araw||Araw[i]>.8)){const dx=i%W-mx,dy=((i/W)|0)-my,b=Math.min(NB-1,Math.floor((dx*ax[0]+dy*ax[1]-t0)/(t1-t0+1e-6)*NB)),q=dx*pr[0]+dy*pr[1];if(q<lo[b])lo[b]=q;if(q>hi[b])hi[b]=q}
  const wd=b=>hi[b]>lo[b]?hi[b]-lo[b]:0,avg=(a,b)=>{let s2=0;for(let k=a;k<b;k++)s2+=wd(k);return s2/(b-a)};
  const rA=avg(0,3)/(avg(4,12)+1e-6),rB=avg(NB-3,NB)/(avg(NB-12,NB-4)+1e-6);
  /* a nib tapers to a point; with no taper, the end higher in the photo is taken as the cap */
@@ -1064,15 +1058,25 @@ if(document.fonts)Promise.all([document.fonts.load('40px "Patrick Hand"'),docume
 /* AI cut-out: an MIT-licensed background-removal model (BiRefNet lite) that runs in the browser, so photos never leave the device.
    Loaded on first use only; the browser caches it afterwards. The transparent result goes through the usual pen pipeline. */
 const lastPenFile=new Map();let aiNext=false,AI=null;
-const AI_MODEL='onnx-community/ormbg-ONNX';
-const AI_CODE=`let T,R,dev='';
-const ld=async(cpu)=>{T=T||await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1');T.env.allowLocalModels=false;
- const seen={},prog=e=>{if(e.status!=='progress'||!e.total)return;seen[e.file]=[e.loaded,e.total];let a=0,b=0;for(const k in seen){a+=seen[k][0];b+=seen[k][1]}if(b>5e6)say({prog:a/b})};
- const opts=(!cpu&&('gpu' in navigator))?[['webgpu','fp16'],['wasm','uint8']]:[['wasm','uint8']];
- for(const [device,dtype] of opts){try{R=await T.pipeline('background-removal','${AI_MODEL}',{device,dtype,progress_callback:prog});dev=device;break}catch(e){if(device==='wasm')throw e}}};
+const AI_MODEL='https://huggingface.co/BritishWerewolf/U-2-Net/resolve/main/onnx/model.onnx',ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
+const AI_CODE=`let ort,S=null,dev='',bytes=null;
+/* U-2-Net (Apache-2.0), prepared the way rembg does it: stretch to 320x320, scale by the brightest value, ImageNet mean/std; min-max the first output */
+const getModel=async()=>{if(bytes)return bytes;const c=('caches' in self)?await caches.open('inkventory-ai-v1'):null;let res=c&&await c.match('${AI_MODEL}');
+ if(!res){const r=await fetch('${AI_MODEL}');if(!r.ok)throw new Error('model download failed ('+r.status+')');const tot=+r.headers.get('content-length')||176e6,rd=r.body.getReader(),parts=[];let got=0,last=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(got-last>2e6){last=got;say({prog:Math.min(1,got/tot)})}}
+  const blob=new Blob(parts);if(c)try{await c.put('${AI_MODEL}',new Response(blob))}catch{}res=new Response(blob)}
+ return bytes=new Uint8Array(await res.arrayBuffer())};
+const ld=async(cpu)=>{ort=ort||await import('${ORT}ort.webgpu.min.mjs');ort.env.wasm.wasmPaths='${ORT}';const m=await getModel();
+ const opts=(!cpu&&('gpu' in navigator))?['webgpu','wasm']:['wasm'];
+ for(const ep of opts){try{S=await ort.InferenceSession.create(m,{executionProviders:[ep]});dev=ep;break}catch(e){if(ep==='wasm')throw e}}};
+const run=async(blob,W,H)=>{const bmp=await createImageBitmap(blob),Z=320,c=new OffscreenCanvas(Z,Z),x=c.getContext('2d');x.drawImage(bmp,0,0,Z,Z);
+ const d=x.getImageData(0,0,Z,Z).data;let mx=1;for(let i=0;i<d.length;i+=4)mx=Math.max(mx,d[i],d[i+1],d[i+2]);
+ const mean=[.485,.456,.406],sd=[.229,.224,.225],t=new Float32Array(3*Z*Z);for(let i=0;i<Z*Z;i++)for(let k=0;k<3;k++)t[k*Z*Z+i]=(d[i*4+k]/mx-mean[k])/sd[k];
+ const out=await S.run({[S.inputNames[0]]:new ort.Tensor('float32',t,[1,3,Z,Z])}),o=out[S.outputNames[0]].data;let lo=1e9,hi=-1e9;for(const v of o){if(v<lo)lo=v;if(v>hi)hi=v}
+ const mc=new OffscreenCanvas(Z,Z),mx2=mc.getContext('2d'),md=mx2.createImageData(Z,Z);for(let i=0;i<Z*Z;i++){const v=Math.round((o[i]-lo)/(hi-lo||1)*255);md.data[i*4]=md.data[i*4+1]=md.data[i*4+2]=v;md.data[i*4+3]=255}mx2.putImageData(md,0,0);
+ const big=new OffscreenCanvas(W,H),bx=big.getContext('2d');bx.imageSmoothingQuality='high';bx.drawImage(mc,0,0,W,H);const bd=bx.getImageData(0,0,W,H).data,mask=new Uint8Array(W*H);for(let i=0;i<W*H;i++)mask[i]=bd[i*4];return mask};
 let ready=null;
-const run=async(blob)=>{const img=await T.RawImage.fromBlob(blob),out=await R(img),o=Array.isArray(out)?out[0]:out;return o.toBlob('image/png')};
-const job=async({id,blob,cpu})=>{try{ready=ready||ld(cpu);await ready;say({busy:1});say({id,png:await run(blob)})}
+const job=async({id,blob,W,H,cpu})=>{try{ready=ready||ld(cpu);await ready;say({busy:1});say({id,mask:await run(blob,W,H)})}
   catch(err){const gpu=dev==='webgpu';ready=null;say({id,gpuFail:gpu,error:String(err&&err.message||err)})}};`;
 const AI_WORKER=AI_CODE+'const say=m=>postMessage(m);onmessage=e=>job(e.data);';
 let aiW=null,aiSeq=0;const aiJobs=new Map();
@@ -1091,8 +1095,9 @@ let aiBroken=false;
 async function aiCut(file){const bmp=await createImageBitmap(file),k=Math.min(1,1600/Math.max(bmp.width,bmp.height)),W=Math.round(bmp.width*k),H=Math.round(bmp.height*k);
  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(bmp,0,0,W,H);
  const blob=await new Promise(res=>c.toBlob(res,'image/png'));toast('Starting the AI cut-out…');
- const d=await new Promise((res,rej)=>{const id=++aiSeq,msg={id,blob,cpu:aiCPU};aiJobs.set(id,{res,rej,msg});aiSend(msg)});
- return new File([d.png],'cutout.png',{type:'image/png'})}
+ const d=await new Promise((res,rej)=>{const id=++aiSeq,msg={id,blob,W,H,cpu:aiCPU};aiJobs.set(id,{res,rej,msg});aiSend(msg)});
+ const im=x.getImageData(0,0,W,H),D=im.data,M=d.mask;for(let i=0;i<W*H;i++)D[i*4+3]=M[i];x.putImageData(im,0,0);
+ const out=await new Promise(res=>c.toBlob(res,'image/png'));return new File([out],'cutout.png',{type:'image/png'})}
 async function runAI(p,file){const b=$('#pai');b.disabled=true;b.textContent='✦ Working…';
  try{const f=await aiCut(file);if(p===pcur)loadPenPhoto(f,true);else{const r=await processPen(f);p.photo=r.photo;p.capped=r.capped;persistPen(p);renderPenGrid()}}
  catch(e){console.error(e);const why=String(e&&e.message||e||'').replace(/\s+/g,' ').slice(0,90);toast('The AI cut-out couldn’t run here'+(why?` (${why})`:'')+'. Try the GitHub version in Chrome or Edge, or a photo on a plain background.')}

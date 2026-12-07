@@ -18,7 +18,7 @@ Start from a photo of a real swatch, uploaded or from a link: the app matches it
 
 Add your pens with a photo, uploaded or from a link. The pen is cut out of a plain background and laid at the same angle across the swatch of the ink it's filled with, nib resting in the ink. Pens photographed with the cap on work too. Resting pens lie flat on their own card.
 
-Photo on a busy background? Hit **✦ AI cut-out** to remove the background with an AI model that runs right in your browser, so the photo never leaves your device (about 45 MB, downloaded once).
+Photo on a busy background? Hit **✦ AI cut-out** to remove the background with an AI model that runs right in your browser, so the photo never leaves your device (about 176 MB, downloaded once).
 
 Pick the ink by typing to search, and Inkventory keeps a history of what each pen has held. Use the ⋯ menu to resize the cards.
 
@@ -32,4 +32,4 @@ There are no accounts. Everything you add is saved in your own browser's local s
 
 ## Credits
 
-The AI cut-out uses [ormbg](https://huggingface.co/onnx-community/ormbg-ONNX) (Apache-2.0) through [Transformers.js](https://github.com/huggingface/transformers.js) (Apache-2.0).
+The AI cut-out uses [U²-Net](https://github.com/xuebinqin/U-2-Net) (Apache-2.0, [ONNX conversion](https://huggingface.co/BritishWerewolf/U-2-Net)) running on [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT).
