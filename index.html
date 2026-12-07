@@ -48,7 +48,7 @@ header button:focus-visible{outline-color:#fff}
 .panel{display:grid;gap:12px;background:var(--panel);border-radius:16px;padding:clamp(14px,2vw,22px);box-shadow:0 1px 2px rgba(0,0,0,.06)}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px}
 label.f{display:grid;gap:4px;font-size:14px;font-weight:500}
-input[type=text],input[type=search],select,textarea{font:16px Poppins,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+input[type=text],input[type=search],input[type=url],select,textarea{font:16px Poppins,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
 textarea{resize:vertical;min-height:72px}
 .prop{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:6px 10px;padding:10px 12px;border-radius:12px;background:var(--soft)}
 .prop b{font-weight:500;font-size:15px}
@@ -150,7 +150,7 @@ button:hover{border-color:var(--line);background:light-dark(rgba(255,255,255,.8)
 #new,button.pri,.btnl{background:var(--acc);color:var(--btnt);border:0;border-radius:999px;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 6px 16px -8px rgba(0,0,0,.5)}
 #new:hover{background:light-dark(#38363d,#fff)}
 #del:hover{border-color:#c4392b;color:#c4392b}
-input[type=text],input[type=search],select,textarea,.tagbox{background:var(--field);border:1px solid var(--line);border-radius:14px}
+input[type=text],input[type=search],input[type=url],select,textarea,.tagbox{background:var(--field);border:1px solid var(--line);border-radius:14px}
 #f-tag{background:transparent!important;border:0!important}
 select{-webkit-appearance:none;appearance:none;padding-right:44px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23777' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 18px center;background-size:12px 8px;cursor:pointer}
 .stage{background:none}
@@ -238,6 +238,9 @@ input[type=date]:disabled{opacity:.5}
 html{overflow-x:clip}
 @media(max-width:860px){.pe{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){.brand h1,#st{display:none}.tabs button{padding:0 14px}}
+.pbtns{display:grid;gap:6px;justify-items:center}.linkb{background:none!important;border:0!important;box-shadow:none!important;padding:2px 6px!important;font-size:13px;color:var(--mute);text-decoration:underline;text-underline-offset:3px;min-height:0}.linkb:hover{color:var(--ink)}
+.urlrow{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.urlrow.none{display:none}
+@media(max-width:480px){.pbtns{justify-items:start}}
 </style>
 </head>
 <body>
@@ -261,8 +264,9 @@ html{overflow-x:clip}
       <label class="f">Ink name<input type="text" id="f-name" data-t="name"></label>
     </div>
     <div class="photo" id="drop">
-      <div><b>Start from a photo</b><small>Upload or paste a picture of a real swatch. The app matches its colours, then you fine-tune below. Use the eyedroppers to pick colours from it.</small></div>
-      <label class="btnl" for="file">Upload photo</label><input type="file" id="file" accept="image/*" class="vh">
+      <div><b>Start from a photo</b><small>Upload, paste or link a picture of a real swatch. The app matches its colours, then you fine-tune below. Use the eyedroppers to pick colours from it.</small></div>
+      <div class="pbtns"><label class="btnl" for="file">Upload photo</label><button type="button" class="linkb" data-url="i">From a link</button></div><input type="file" id="file" accept="image/*" class="vh">
+      <div class="urlrow none" data-row="i"><input type="url" placeholder="Paste an image link, https://…" aria-label="Image link"><button type="button">Load</button></div>
     </div>
     <div class="f"><span id="tagh">Tags</span><div class="tagbox" id="tagbox"><span id="tagl"></span><input type="text" id="f-tag" list="tagsug" placeholder="Add a tag" aria-labelledby="tagh" maxlength="24"></div><datalist id="tagsug"></datalist><p class="inpens none" id="inpens"></p></div>
     <p class="pickhint none" id="pickhint" role="status"></p>
@@ -319,8 +323,9 @@ html{overflow-x:clip}
       <label class="f">Nib<input type="text" id="p-nib" data-p="nib" placeholder="e.g. Steel · Medium"></label>
     </div>
     <div class="photo" id="pdrop">
-      <div><b>Pen photo</b><small>Upload, paste or drop a photo on a plain background. The pen is cut out and laid at the same angle as your other pens.</small></div>
-      <label class="btnl" for="pfile">Upload photo</label><input type="file" id="pfile" accept="image/*" class="vh">
+      <div><b>Pen photo</b><small>Upload, paste, drop or link a photo on a plain background. The pen is cut out and laid at the same angle as your other pens.</small></div>
+      <div class="pbtns"><label class="btnl" for="pfile">Upload photo</label><button type="button" class="linkb" data-url="p">From a link</button></div><input type="file" id="pfile" accept="image/*" class="vh">
+      <div class="urlrow none" data-row="p"><input type="url" placeholder="Paste an image link, https://…" aria-label="Image link"><button type="button">Load</button></div>
     </div>
     <div class="acts pph" id="pphoto"><button type="button" id="pflip">Flip pen</button><label class="chk"><input type="checkbox" id="p-capped">Cap on, no nib in the photo</label></div>
     <div class="f combo"><label for="p-ink">Filled with</label>
@@ -732,7 +737,7 @@ const drop=$('#drop');
 drop.addEventListener('drop',e=>{e.preventDefault();openCrop(e.dataTransfer.files[0])});
 $('#rmphoto').onclick=()=>{if(!cur)return;cur.photo='';stopPick();fill();changed()};
 /* paste a photo from the clipboard, anywhere outside a text field */
-document.addEventListener('paste',e=>{if(view==='pens'){const t=e.target;if(t&&(t.tagName==='TEXTAREA'||t.tagName==='INPUT'))return;const it=[...(e.clipboardData?e.clipboardData.items:[])].find(x=>x.kind==='file'&&/^image\//.test(x.type));if(it&&pcur){e.preventDefault();loadPenPhoto(it.getAsFile())}return}if(!cur)return;const t=e.target;if(t&&(t.tagName==='TEXTAREA'||(t.tagName==='INPUT'&&t.type==='text')))return;
+document.addEventListener('paste',e=>{{const t=e.target,txt=e.clipboardData&&e.clipboardData.getData('text/plain');if(txt&&isImgUrl(txt.trim())&&!(t&&(t.tagName==='TEXTAREA'||t.tagName==='INPUT'))&&![...(e.clipboardData.items||[])].some(x=>x.kind==='file')){if(view==='pens'?pcur:cur){e.preventDefault();loadFromUrl(txt,view==='pens'?'p':'i')}return}}if(view==='pens'){const t=e.target;if(t&&(t.tagName==='TEXTAREA'||t.tagName==='INPUT'))return;const it=[...(e.clipboardData?e.clipboardData.items:[])].find(x=>x.kind==='file'&&/^image\//.test(x.type));if(it&&pcur){e.preventDefault();loadPenPhoto(it.getAsFile())}return}if(!cur)return;const t=e.target;if(t&&(t.tagName==='TEXTAREA'||(t.tagName==='INPUT'&&t.type==='text')))return;
  const it=[...(e.clipboardData?e.clipboardData.items:[])].find(x=>x.kind==='file'&&/^image\//.test(x.type));if(!it)return;e.preventDefault();openCrop(it.getAsFile())});
 /* ---------- eyedropper: pick a colour straight from the reference photo ---------- */
 const PICKN={"base": "main colour", "shade": "shading colour", "chroma": "colour shift", "sheen": "sheen colour", "shimmer": "shimmer colour"};
@@ -994,7 +999,17 @@ for(const g of ['#pinked','#prest'])$(g).addEventListener('click',e=>{const b=e.
 
 fill();renderShelf();connect();
 if(document.fonts)Promise.all([document.fonts.load('40px "Patrick Hand"'),document.fonts.load('800 40px "Playpen Sans"'),document.fonts.load('400 16px Poppins')]).then(()=>{for(const k of [...FC.keys()])if(k.includes('/text/'))FC.delete(k);draw()}).catch(()=>{});
+/* photo from a link: works when the image's site lets other pages load it (most image hosts and shops do) */
+async function fileFromUrl(u){const res=await fetch(u,{mode:'cors',credentials:'omit'});if(!res.ok)throw 0;const b=await res.blob();if(!/^image\//.test(b.type))throw 1;return new File([b],'linked',{type:b.type})}
+const isImgUrl=t=>/^https?:\/\/\S+$/i.test(t);
+async function loadFromUrl(u,kind){u=u.trim();if(!isImgUrl(u)){toast('That doesn’t look like a link to an image.');return}
+ toast('Loading the image…');try{const f=await fileFromUrl(u);document.querySelector('#toast').classList.add('none');if(kind==='p'){if(pcur)loadPenPhoto(f)}else if(cur)openCrop(f);
+  const row=document.querySelector(`.urlrow[data-row="${kind}"]`);row.classList.add('none');row.querySelector('input').value=''}
+ catch(e){if(e!==0&&e!==1)console.error(e);toast(e===1?'That link isn’t an image. Right-click the picture and copy the image address.':'That site won’t share its images with other pages. Save the image and upload it instead.')}}
+document.querySelectorAll('.linkb').forEach(b=>b.onclick=()=>{const row=document.querySelector(`.urlrow[data-row="${b.dataset.url}"]`);row.classList.toggle('none');if(!row.classList.contains('none'))row.querySelector('input').focus()});
+document.querySelectorAll('.urlrow').forEach(f=>{const go=()=>loadFromUrl(f.querySelector('input').value,f.dataset.row);f.querySelector('button').onclick=go;f.querySelector('input').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}}});
 }
+
 </script>
 </body>
 </html>

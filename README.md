@@ -10,13 +10,13 @@ A swatch book for fountain pen inks, and the pens they're filled with.
 
 Each ink gets a generated watercolour swatch with its shading, colour shift, edge halo, sheen and shimmer. Move over the swatch to tilt the light and watch sheen and shimmer catch it.
 
-Start from a photo of a real swatch: the app matches its colours, then you fine-tune with the eyedroppers. Tag your inks however you like and filter the shelf by brand, colour or tag.
+Start from a photo of a real swatch, uploaded or from a link: the app matches its colours, then you fine-tune with the eyedroppers. Tag your inks however you like and filter the shelf by brand, colour or tag.
 
 ![Editing Wearingeul A Dream within a Dream, a shimmering purple](screenshots/editor.webp)
 
 ## Pens
 
-Add your pens with a photo. The pen is cut out of a plain background and laid at the same angle across the swatch of the ink it's filled with, nib resting in the ink. Pens photographed with the cap on work too. Resting pens lie flat on their own card.
+Add your pens with a photo, uploaded or from a link. The pen is cut out of a plain background and laid at the same angle across the swatch of the ink it's filled with, nib resting in the ink. Pens photographed with the cap on work too. Resting pens lie flat on their own card.
 
 Pick the ink by typing to search, and Inkventory keeps a history of what each pen has held. Use the ⋯ menu to resize the cards.
 
