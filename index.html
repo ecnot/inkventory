@@ -1210,8 +1210,11 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&twNext){twClose();$
  document.addEventListener('click',e=>{if(!m.contains(e.target)&&e.target!==b)set(false)});document.addEventListener('keydown',e=>{if(e.key==='Escape')set(false)});
  $('#bkdl').onclick=()=>{if(saveT)commit();if(psaveT)pcommit();
   const data={app:'inkventory',version:1,exported:new Date().toISOString(),inks:inks.map(i=>({...clean(i),id:i.id})),pens:pens.map(p=>({...pclean(p),id:p.id}))};
-  const u=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='inkventory-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
-  set(false);toast('Backup downloaded: '+inks.length+' ink'+(inks.length===1?'':'s')+' and '+pens.length+' pen'+(pens.length===1?'':'s')+'.')};
+  const name='inkventory-backup-'+new Date().toISOString().slice(0,10)+'.json',json=JSON.stringify(data);set(false);
+  const ok=()=>toast('Backup downloaded: '+inks.length+' ink'+(inks.length===1?'':'s')+' and '+pens.length+' pen'+(pens.length===1?'':'s')+'.');
+  if(window.claude&&claude.use){claude.use('downloads').then(dl=>{if(!dl)throw 0;return dl.save({filename:name,data:json})}).then(ok,()=>toast('The backup wasn’t saved.'));return}
+  const u=URL.createObjectURL(new Blob([json],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+  ok()};
  $('#bkup').onclick=()=>{set(false);$('#bkfile').click()};
  $('#bkfile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   let d;try{d=JSON.parse(await f.text())}catch{toast('That file isn’t an Inkventory backup.');return}
