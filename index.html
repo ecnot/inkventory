@@ -79,6 +79,10 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .nopic .pick{display:none}
 .nopic.eyed .pick{display:grid}
 .pickhint{margin:0;padding:8px 12px;border-radius:10px;background:var(--soft);font-size:14px}
+.loupe{position:fixed;z-index:60;width:150px;height:150px;border-radius:50%;pointer-events:none;overflow:hidden;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25),0 14px 30px -10px rgba(0,0,0,.5);background:#fff}
+.loupe canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.loupe span{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);padding:2px 8px;border-radius:9px;font:600 11px/1.4 Poppins,sans-serif;background:rgba(255,255,255,.88);color:#222;letter-spacing:.02em}
+.loupe.none{display:none}
 .ref.picking img{cursor:crosshair;outline:3px solid var(--acc,#3a5fa8);outline-offset:2px}
 .grp{font:600 16px Poppins,sans-serif;color:var(--acc);margin:10px 0 -4px;letter-spacing:-.01em}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .grp{color:var(--ink)}}
@@ -293,7 +297,7 @@ html{overflow-x:clip}
       <div class="urlrow none" data-row="i"><input type="url" placeholder="Paste an image link, https://…" aria-label="Image link"><button type="button">Load</button></div>
     </div>
     <div class="f"><span id="tagh">Tags</span><div class="tagbox" id="tagbox"><span id="tagl"></span><input type="text" id="f-tag" list="tagsug" placeholder="Add a tag" aria-labelledby="tagh" maxlength="24"></div><datalist id="tagsug"></datalist><p class="inpens none" id="inpens"></p></div>
-    <p class="pickhint none" id="pickhint" role="status"></p>
+    <p class="pickhint none" id="pickhint" role="status"></p><div class="loupe none" id="loupe" aria-hidden="true"><canvas width="150" height="150"></canvas><span></span></div>
     <h3 class="grp">Colour</h3>
     <div class="prop"><div><b>Main colour</b><small>The colour most of the ink shows</small></div>
       <button type="button" class="pick" data-pick="base" aria-label="Pick the main colour from your photo" title="Pick a colour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.6 3.2a2.4 2.4 0 0 1 3.4 3.4l-2.3 2.3.9.9-1.5 1.5-.9-.9-7.6 7.6-3.4.9-1.4 1.4-1.4-1.4 1.4-1.4.9-3.4 7.6-7.6-.9-.9 1.5-1.5.9.9zM7.3 15.2l-.4 1.5 1.5-.4 7.3-7.3-1.1-1.1z"/></svg></button><input type="text" class="hex" id="h-base" data-hex="base" aria-label="Main colour hex"><input type="color" id="c-base" data-k="base" aria-label="Main colour"></div>
@@ -792,7 +796,7 @@ document.addEventListener('paste',e=>{{const t=e.target,txt=e.clipboardData&&e.c
 /* ---------- eyedropper: pick a colour straight from the reference photo ---------- */
 const PICKN={"base": "main colour", "shade": "shading colour", "chroma": "colour shift", "sheen": "sheen colour", "shimmer": "shimmer colour"};
 let picking=null;
-function stopPick(){picking=null;$('#ref').classList.remove('picking');$('#pickhint').classList.add('none');for(const b of document.querySelectorAll('.pick'))b.setAttribute('aria-pressed','false')}
+function stopPick(){picking=null;$('#loupe').classList.add('none');$('#ref').classList.remove('picking');$('#pickhint').classList.add('none');for(const b of document.querySelectorAll('.pick'))b.setAttribute('aria-pressed','false')}
 $('#panel').addEventListener('click',e=>{const b=e.target.closest('.pick');if(!b||!cur)return;const k=b.dataset.pick;
  if(!cur.photo){if(!('EyeDropper' in window))return;const ink=cur;new EyeDropper().open().then(r=>{if(ink!==cur||!isHex(r.sRGBHex))return;cur[k]=r.sRGBHex.toLowerCase();if(k==='shade'&&cur.shadeAmt<.2)cur.shadeAmt=.5;if(k==='chroma'&&cur.chromaAmt<.2)cur.chromaAmt=.6;if(k==='sheen'&&cur.sheenAmt<.1)cur.sheenAmt=.5;if(k==='shimmer'&&cur.shimmerAmt<.1)cur.shimmerAmt=.4;fill();changed()}).catch(()=>{});return}
  if(picking===k){stopPick();return}stopPick();picking=k;b.setAttribute('aria-pressed','true');$('#ref').classList.add('picking');
@@ -801,7 +805,7 @@ $('#panel').addEventListener('click',e=>{const b=e.target.closest('.pick');if(!b
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&picking)stopPick()});
 $('#refimg').addEventListener('click',e=>{if(!picking||!cur)return;const im=e.currentTarget,b=im.getBoundingClientRect(),W=im.naturalWidth,H=im.naturalHeight;if(!W)return;
  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);
- const x=Math.round((e.clientX-b.left)/b.width*W),y=Math.round((e.clientY-b.top)/b.height*H),x0=clamp(x-2,0,W-1),y0=clamp(y-2,0,H-1),pd=g.getImageData(x0,y0,Math.min(5,W-x0),Math.min(5,H-y0)).data;
+ const x=Math.round((e.clientX-b.left)/b.width*W),y=Math.round((e.clientY-b.top)/b.height*H),x0=clamp(x-1,0,W-1),y0=clamp(y-1,0,H-1),pd=g.getImageData(x0,y0,Math.min(3,W-x0),Math.min(3,H-y0)).data;
  const t=[0,0,0];let n=0;for(let i=0;i<pd.length;i+=4){t[0]+=pd[i];t[1]+=pd[i+1];t[2]+=pd[i+2];n++}
  /* correct for the photo's lighting: its paper should read as this app's paper */
  const all=g.getImageData(0,0,W,H).data,lu=[];for(let i=0;i<all.length;i+=16)lu.push([.299*all[i]+.587*all[i+1]+.114*all[i+2],i]);lu.sort((a,b)=>a[0]-b[0]);
@@ -1143,6 +1147,21 @@ $('#pai').onclick=()=>{if(!pcur)return;const f=lastPenFile.get(pcur.id);if(f){qu
   else if(e.key==='Escape'){e.preventDefault();close()}});
  bi.addEventListener('blur',close);
  bl.addEventListener('pointerdown',e=>{e.preventDefault();const d=e.target.closest('[data-k]');if(d)pick(+d.dataset.k)})}
+/* loupe: a magnified view under the eyedropper, so a tiny fleck of sheen can be hit exactly */
+{const L=$('#loupe');document.body.appendChild(L);const lc=L.querySelector('canvas'),lg=lc.getContext('2d'),lt=L.querySelector('span'),im=$('#refimg');let src=null,sg=null;
+ const srcCv=()=>{if(src&&src.u===im.src)return sg;const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;sg=c.getContext('2d',{willReadFrequently:true});sg.drawImage(im,0,0);src={u:im.src};return sg};
+ const N=15;/* 15x15 source pixels shown 10x */
+ const move=e=>{if(!picking||!im.naturalWidth){L.classList.add('none');return}const b=im.getBoundingClientRect(),W=im.naturalWidth,H=im.naturalHeight;
+  const x=Math.round((e.clientX-b.left)/b.width*W),y=Math.round((e.clientY-b.top)/b.height*H),g=srcCv(),h=(N-1)/2;
+  lg.imageSmoothingEnabled=false;lg.fillStyle='#fff';lg.fillRect(0,0,150,150);const sc=150/N;
+  lg.drawImage(g.canvas,x-h,y-h,N,N,0,0,150,150);
+  const c0=h*sc-sc;lg.lineWidth=2;lg.strokeStyle='rgba(0,0,0,.55)';lg.strokeRect(c0-1,c0-1,sc*3+2,sc*3+2);lg.lineWidth=1;lg.strokeStyle='#fff';lg.strokeRect(c0+.5,c0+.5,sc*3-1,sc*3-1);
+  const pd=g.getImageData(clamp(x-1,0,W-1),clamp(y-1,0,H-1),3,3).data,t=[0,0,0];let n=0;for(let i=0;i<pd.length;i+=4){t[0]+=pd[i];t[1]+=pd[i+1];t[2]+=pd[i+2];n++}
+  lt.textContent=n?toHex(t.map(v=>v/n)):'';
+  const up=e.pointerType==='touch'?-190:-170;let lx=e.clientX+22,ly=e.clientY+up;if(lx+156>innerWidth)lx=e.clientX-176;if(ly<6)ly=e.clientY+28;
+  L.style.left=lx+'px';L.style.top=ly+'px';L.classList.remove('none')};
+ im.addEventListener('pointermove',move);im.addEventListener('pointerdown',move);
+ im.addEventListener('pointerleave',()=>L.classList.add('none'))}
 /* photo from a link: works when the image's site lets other pages load it (most image hosts and shops do) */
 async function fileFromUrl(u){const res=await fetch(u,{mode:'cors',credentials:'omit'});if(!res.ok)throw 0;const b=await res.blob();if(!/^image\//.test(b.type))throw 1;return new File([b],'linked',{type:b.type})}
 const isImgUrl=t=>/^https?:\/\/\S+$/i.test(t);
