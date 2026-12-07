@@ -2,7 +2,7 @@
 
 A swatch book for fountain pen inks, and the pens they're filled with.
 
-<p align="center"><a href="https://ecnot.github.io/inkventory/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/open-dark.png"><img alt="Open Inkventory" src="assets/open-light.png" width="346"></picture></a></p>
+<p align="center"><a href="https://ecnot.github.io/inkventory/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/open-dark.png"><img alt="Open Inkventory" src="assets/open-light.png" width="354"></picture></a></p>
 
 ![The shelf: nine inks with their generated swatches and tags](screenshots/shelf.webp)
 
