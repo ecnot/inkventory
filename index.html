@@ -242,6 +242,23 @@ html{overflow-x:clip}
 .pbtns{display:grid;gap:6px;justify-items:center}.linkb{background:none!important;border:0!important;box-shadow:none!important;padding:2px 6px!important;font-size:13px;color:var(--mute);text-decoration:underline;text-underline-offset:3px;min-height:0}.linkb:hover{color:var(--ink)}
 .urlrow{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.urlrow.none{display:none}
 @media(max-width:480px){.pbtns{justify-items:start}}
+
+/* colour picker popover */
+.cp{position:fixed;z-index:60;width:264px;padding:14px;border-radius:22px;display:grid;gap:12px;background:light-dark(rgba(255,255,255,.86),rgba(36,36,42,.92));-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);border:1px solid var(--edge);box-shadow:0 24px 48px -18px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.6)}
+.cp.none{display:none}
+.cp .sv{position:relative;height:168px;border-radius:14px;cursor:crosshair;touch-action:none;background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,var(--hue))}
+.cp .hu{position:relative;height:16px;border-radius:999px;cursor:pointer;touch-action:none;background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.cp .kn{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25),0 2px 6px rgba(0,0,0,.3);pointer-events:none}
+.cp .hu .kn{top:50%}
+.cp .row{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:8px;align-items:center}
+.cp .now{width:36px;height:36px;border-radius:50%;border:1px solid var(--line)}
+.cp .row input{min-height:38px;padding:6px 12px;font:500 14px/1 Poppins,sans-serif;text-transform:lowercase}
+.cp .eye{width:38px;height:38px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center}
+.cp .eye svg{width:16px;height:16px;fill:currentColor}
+.cp .sw{display:flex;flex-wrap:wrap;gap:6px}.cp .sw:empty,.cp .swh:has(+.sw:empty){display:none}
+.cp .sw button{width:22px;height:22px;min-height:0;padding:0;border-radius:50%;border:1px solid rgba(0,0,0,.12);box-shadow:none}
+.cp .sw button:hover{transform:scale(1.15)}
+.cp .swh{font-size:12px;color:var(--mute);margin:-4px 0 -6px}
 </style>
 </head>
 <body>
@@ -355,6 +372,7 @@ html{overflow-x:clip}
 </div></div>
 <div id="toast" class="none" role="status"><span id="tmsg"></span><button id="undo">Undo</button></div>
 
+<div class="cp none" id="cpick" role="dialog" aria-label="Choose a colour"><div class="sv" id="cp-sv"><span class="kn" id="cp-svk"></span></div><div class="hu" id="cp-hu"><span class="kn" id="cp-huk"></span></div><div class="row"><span class="now" id="cp-now"></span><input type="text" id="cp-hex" aria-label="Hex colour" maxlength="7" spellcheck="false"><button type="button" class="eye none" id="cp-eye" aria-label="Pick from the screen" title="Pick from the screen"><svg viewBox="0 0 24 24"><path d="M17.6 3.2a2.4 2.4 0 0 1 3.4 3.4l-2.3 2.3.9.9-1.5 1.5-.9-.9-7.6 7.6-3.4.9-1.4 1.4-1.4-1.4 1.4-1.4.9-3.4 7.6-7.6-.9-.9 1.5-1.5.9.9zM7.3 15.2l-.4 1.5 1.5-.4 7.3-7.3-1.1-1.1z"/></svg></button></div><div class="swh">From this ink and your shelf</div><div class="sw" id="cp-sw"></div></div>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1006,6 +1024,28 @@ for(const g of ['#pinked','#prest'])$(g).addEventListener('click',e=>{const b=e.
 
 fill();renderShelf();connect();
 if(document.fonts)Promise.all([document.fonts.load('40px "Patrick Hand"'),document.fonts.load('800 40px "Playpen Sans"'),document.fonts.load('400 16px Poppins')]).then(()=>{for(const k of [...FC.keys()])if(k.includes('/text/'))FC.delete(k);draw()}).catch(()=>{});
+/* colour picker: replaces the system dialog for every colour well */
+{const P=$('#cpick'),SV=$('#cp-sv'),HU=$('#cp-hu'),HX=$('#cp-hex');let tgt=null,h=0,sa=0,va=0;
+ const h2r=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16)),r2h=c=>'#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+ const toHsv=([r,g,b])=>{r/=255;g/=255;b/=255;const M=Math.max(r,g,b),m=Math.min(r,g,b),d=M-m;let H=0;if(d){H=M===r?((g-b)/d)%6:M===g?(b-r)/d+2:(r-g)/d+4;H*=60;if(H<0)H+=360}return[H,M?d/M:0,M]};
+ const toRgb=(H,S,V)=>{const f=n=>{const k=(n+H/60)%6;return V-V*S*Math.max(0,Math.min(k,4-k,1))};return[f(5)*255,f(3)*255,f(1)*255]};
+ const paint=(fromHex)=>{const hex=r2h(toRgb(h,sa,va));SV.style.setProperty('--hue',`hsl(${h} 100% 50%)`);$('#cp-svk').style.cssText=`left:${sa*100}%;top:${(1-va)*100}%;background:${hex}`;$('#cp-huk').style.cssText=`left:${h/3.6}%;background:hsl(${h} 100% 50%)`;$('#cp-now').style.background=hex;if(!fromHex&&document.activeElement!==HX)HX.value=hex;return hex};
+ const send=hex=>{if(!tgt||tgt.value===hex)return;tgt.value=hex;tgt.dispatchEvent(new Event('input',{bubbles:true}))};
+ const set=(hex,fromHex)=>{[h,sa,va]=(([H,S,V])=>[S?H:h,S,V])(toHsv(h2r(hex)));paint(fromHex)};
+ const place=()=>{const b=tgt.getBoundingClientRect(),w=264,hgt=P.offsetHeight||360;let x=Math.min(innerWidth-w-12,Math.max(12,b.right-w)),y=b.bottom+10;if(y+hgt>innerHeight-12)y=Math.max(12,b.top-hgt-10);P.style.left=x+'px';P.style.top=y+'px'};
+ const swatches=()=>{const k=tgt.dataset.k,seen=new Set(),out=[];const add=c=>{if(c&&isHex(c)&&!seen.has(c)){seen.add(c);out.push(c)}};if(cur)for(const c of COLS)add(cur[c]);for(const i of inks)add(i.base);$('#cp-sw').innerHTML=out.slice(0,24).map(c=>`<button type="button" data-c="${c}" style="background:${c}" aria-label="${c}" title="${c}"></button>`).join('')};
+ const open=el=>{tgt=el;set(el.value);HX.value=el.value;swatches();P.classList.remove('none');place();$('#cp-eye').classList.toggle('none',!('EyeDropper' in window))};
+ const close=()=>{P.classList.add('none');tgt=null};
+ const drag=(el,fn)=>el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);const mv=ev=>{const r=el.getBoundingClientRect();fn(clamp((ev.clientX-r.left)/r.width),clamp((ev.clientY-r.top)/r.height));send(paint())};mv(e);const up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up)};el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up)});
+ drag(SV,(x,y)=>{sa=x;va=1-y});drag(HU,x=>{h=Math.min(359.9,x*360)});
+ HX.addEventListener('input',()=>{let v=HX.value.trim().toLowerCase();if(!v.startsWith('#'))v='#'+v;if(isHex(v)){set(v,true);send(v)}});
+ HX.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();close()}});
+ $('#cp-sw').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){set(b.dataset.c);send(b.dataset.c)}});
+ $('#cp-eye').onclick=async()=>{try{const r=await new EyeDropper().open();set(r.sRGBHex.toLowerCase());send(r.sRGBHex.toLowerCase())}catch{}};
+ document.addEventListener('click',e=>{const el=e.target.closest('input[type=color]');if(el){e.preventDefault();tgt===el&&!P.classList.contains('none')?close():open(el);return}if(tgt&&!P.contains(e.target))close()},true);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&tgt){close();e.stopPropagation()}},true);
+ addEventListener('resize',()=>tgt&&place());addEventListener('scroll',()=>tgt&&place(),{passive:true,capture:true})}
+
 /* photo from a link: works when the image's site lets other pages load it (most image hosts and shops do) */
 async function fileFromUrl(u){const res=await fetch(u,{mode:'cors',credentials:'omit'});if(!res.ok)throw 0;const b=await res.blob();if(!/^image\//.test(b.type))throw 1;return new File([b],'linked',{type:b.type})}
 const isImgUrl=t=>/^https?:\/\/\S+$/i.test(t);
