@@ -230,7 +230,10 @@ input[type=date]:disabled{opacity:.5}
 .hist b{font-weight:500;font-size:14px}
 .hist ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
 .hist li{display:flex;justify-content:space-between;gap:12px;padding:8px 12px;border-radius:12px;background:var(--soft);border:1px solid var(--edge);font-size:14px}
-.hist small{color:var(--mute);white-space:nowrap;font-size:13px}
+.hist small{color:var(--mute);white-space:nowrap;font-size:13px;margin-left:auto}
+.hist li{align-items:center}.hist li span{min-width:0}
+.hist .hx{min-height:26px;width:26px;padding:0;margin:-4px -6px -4px 0;border:0;border-radius:8px;background:transparent;box-shadow:none;font-size:17px;line-height:1;color:var(--mute);flex:none}
+.hist .hx:hover{color:var(--ink);background:var(--line)}
 .hist:empty{display:none}
 .inpens{margin:6px 0 0;font-size:13px;color:var(--mute)}
 #pdrop.over{border-color:var(--acc)}
@@ -993,7 +996,7 @@ function pfill(){pBusyShow();const ed=pedit&&!!pcur;$('#ped').classList.toggle('
  for(const el of document.querySelectorAll('[data-p]'))if(document.activeElement!==el)el.value=el.id==='p-name'&&pcur.name==='New pen'?'':pcur[el.dataset.p];
  if(document.activeElement!==$('#p-ink'))$('#p-ink').value=inkOf(pcur)?inkLabel(inkOf(pcur)):'';$('#p-dot').style.background=inkOf(pcur)?inkOf(pcur).base:'transparent';
  $('#p-date').value=pcur.date;$('#p-date').disabled=!inkOf(pcur);$('#p-capped').checked=pcur.capped;$('#pphoto').classList.toggle('none',!pcur.photo);$('#pclean').disabled=!inkOf(pcur);
- const h=pcur.hist.slice().reverse();$('#phist').innerHTML=h.length?`<b>Previously</b><ul>${h.slice(0,5).map(x=>`<li><span>${esc(x.name)}</span><small>${[fmtD(x.from),fmtD(x.to)].filter(Boolean).join(' – ')}</small></li>`).join('')}</ul>`:''}
+ const h=pcur.hist.slice().reverse();$('#phist').innerHTML=h.length?`<b>Previously</b><ul>${h.slice(0,5).map((x,k)=>`<li><span>${esc(x.name)}</span><small>${[fmtD(x.from),fmtD(x.to)].filter(Boolean).join(' – ')}</small><button type="button" class="hx" data-hi="${pcur.hist.length-1-k}" aria-label="Remove ${esc(x.name)} from history" title="Remove from history">×</button></li>`).join('')}</ul>`:''}
 function renderPens(){if(view!=='pens')return;pfill();if(pedit&&pcur)renderBig();else{$('#pbig').innerHTML='';renderPenGrid()}}
 function inPens(){const el=$('#inpens');if(!cur){el.textContent='';return}const ps=pens.filter(p=>p.ink===cur.id);el.textContent=ps.length?'Inked in: '+ps.map(p=>p.name).join(', '):'';el.classList.toggle('none',!ps.length)}
 function dropFreshPen(){const f=freshPen;freshPen=null;if(!f||snapOf(f.it,pclean)!==f.s)return false;const i=pens.indexOf(f.it);if(i<0)return false;pens.splice(i,1);if(pmode!=='db'||f.it.updated!==f.t)removePen(f.it.id);if(pcur===f.it)pcur=null;return true}
@@ -1309,6 +1312,8 @@ $('#pcardx').onclick=async()=>{if(!pcur)return;const b=$('#pcardx');b.disabled=t
   await saveFile(nm+'.png',png);toast('Card saved.')}catch(e){console.error(e);toast('The card wasn’t saved.')}finally{b.disabled=false;b.textContent='Export card'}};
 {const ps=$('#psort');try{const v=localStorage.getItem('inkventory.psort');if(v&&[...ps.options].some(o=>o.value===v))ps.value=v}catch{}
  ps.addEventListener('change',()=>{try{localStorage.setItem('inkventory.psort',ps.value)}catch{}renderPenGrid()})}
+$('#phist').addEventListener('click',e=>{const b=e.target.closest('[data-hi]');if(!b||!pcur)return;const p=pcur,i=+b.dataset.hi,h=p.hist[i];if(!h)return;
+ p.hist.splice(i,1);persistPen(p);pfill();toast('Removed '+h.name+' from the history.',()=>{p.hist.splice(i,0,h);persistPen(p);if(p===pcur)pfill()})});
 /* backup: everything in one JSON file, and back again (merged by id, so nothing is lost) */
 {const b=$('#hmore'),m=$('#hmenu'),set=o=>{m.classList.toggle('none',!o);b.setAttribute('aria-expanded',o)};b.onclick=e=>{e.stopPropagation();set(m.classList.contains('none'))};
  document.addEventListener('click',e=>{if(!m.contains(e.target)&&e.target!==b)set(false)});document.addEventListener('keydown',e=>{if(e.key==='Escape')set(false)});
