@@ -328,7 +328,7 @@ html{overflow-x:clip}
     <select id="fb" aria-label="Filter by brand"></select>
     <select id="fc" aria-label="Filter by colour"></select>
     <select id="ft" aria-label="Filter by tag"></select>
-    <select id="sort" aria-label="Sort inks"><option value="recent">Recently edited</option><option value="name">Name</option><option value="brand">Brand</option><option value="hue">Colour</option></select>
+    <select id="sort" aria-label="Sort inks"><option value="recent">Recently edited</option><option value="new">Newest added</option><option value="old">Oldest added</option><option value="name">Name</option><option value="brand">Brand</option><option value="hue">Colour</option></select>
   </div>
   <div class="grid" id="grid"></div>
   <p class="note none" id="samp">Inks with the brand “Sample” are examples. Delete them whenever you like.</p>
@@ -809,7 +809,8 @@ function renderShelf(){
  opts($('#ft'),'All tags',[...new Set(inks.flatMap(i=>i.tags))].sort());
  const q=$('#q').value.trim().toLowerCase(),srt=$('#sort').value,fb=$('#fb').value,fc=$('#fc').value,ft=$('#ft').value;
  let list=inks.filter(i=>(!q||(i.name+' '+i.brand+' '+i.notes+' '+i.tags.join(' ')).toLowerCase().includes(q))&&(!fb||i.brand===fb)&&(!fc||fam(i.base)===fc)&&(!ft||i.tags.includes(ft)));
- const by={recent:(a,b)=>b.updated-a.updated,name:(a,b)=>a.name.localeCompare(b.name),brand:(a,b)=>(a.brand||'~').localeCompare(b.brand||'~')||a.name.localeCompare(b.name),hue:(a,b)=>hueOf(a.base)-hueOf(b.base)}[srt];
+ const added=i=>{const t=/^[0-9a-z]{8}/.test(i.id||'')?parseInt(i.id.slice(0,8),36):0;return t>1.5e12&&t<4e12?t:0};
+ const by={recent:(a,b)=>b.updated-a.updated,new:(a,b)=>added(b)-added(a)||b.updated-a.updated,old:(a,b)=>added(a)-added(b)||a.updated-b.updated,name:(a,b)=>a.name.localeCompare(b.name),brand:(a,b)=>(a.brand||'~').localeCompare(b.brand||'~')||a.name.localeCompare(b.name),hue:(a,b)=>hueOf(a.base)-hueOf(b.base)}[srt];
  list=list.slice().sort(by);
  $('#cnt').textContent=inks.length===1?'Shelf · 1 ink':`Shelf · ${inks.length} inks`;
  $('#samp').classList.toggle('none',!inks.some(i=>i.brand==='Sample'));
